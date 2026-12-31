@@ -1,0 +1,16 @@
+Example Institute of Technology
+Program: B.Tech Computer Science & Engineering
+Semester 5 Examination Result - Monsoon 2026
+
+CS301  Machine Learning             4  A+  9
+CS302  Compiler Design              4  A   8
+CS303  Computer Networks            4  A+  9
+CS304  Software Engineering         3  A   8
+CS321  Elective I: Cloud Systems    3  A   8
+CS301L ML & Systems Lab             2  O   10
+HU301  Professional Ethics (Audit)  2  P   4
+
+SGPA: 8.60
+Earned Credits: 20
+Total Credits: 104
+CGPA: 9.13

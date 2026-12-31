@@ -11,13 +11,23 @@ export type FailedSubjectPolicy = 'include_zero' | 'exclude_from_gpa';
 export type NonStandardCreditPolicy = 'exclude_from_gpa' | 'include_in_gpa';
 
 export type RouteId =
+  | 'overview'
+  | 'results'
+  | 'calculate'
+  | 'plan'
+  | 'settings'
+  | 'report'
+  // Legacy V1.0–V1.2 route aliases kept for backward compatibility
   | 'dashboard'
   | 'sgpa'
   | 'cgpa'
   | 'target'
   | 'what-if'
-  | 'records'
-  | 'settings';
+  | 'records';
+
+export type ResultsTab = 'import' | 'semesters' | 'analysis' | 'what-if';
+export type CalculateTab = 'sgpa' | 'cgpa';
+export type PlanTab = 'next' | 'roadmap' | 'grades';
 
 export interface GradeScaleEntry {
   id: string;
@@ -49,6 +59,10 @@ export interface Subject {
   letterGrade?: string;
   numericGrade?: number;
   type: SubjectType;
+  internalMarks?: number;
+  externalMarks?: number;
+  totalMarks?: number;
+  isRepeated?: boolean;
 }
 
 export interface SemesterRecord {
@@ -65,9 +79,16 @@ export interface SemesterRecord {
   subjects: Subject[];
   manualSgpa?: number;
   manualCredits?: number;
+  university?: string;
+  program?: string;
+  reportedSgpa?: number;
+  reportedCgpa?: number;
+  sourceFileName?: string;
+  importedAt?: string;
   /**
    * True when this summary record represents a student's combined prior
-   * cumulative CGPA and completed credits entered during quick onboarding.
+   * cumulative CGPA and completed credits entered during quick onboarding
+   * or reconstructed from a result summary.
    */
   isCumulativeBaseline?: boolean;
   updatedAt: string;
@@ -79,6 +100,11 @@ export interface AppSettings {
   defaultSemesterCount: number;
   targetCgpa: number;
   totalProgramCredits: number;
+  placementThreshold?: number;
+  upcomingSemesterCredits?: number;
+  studentName?: string;
+  universityName?: string;
+  programName?: string;
   policy: GradingPolicy;
 }
 

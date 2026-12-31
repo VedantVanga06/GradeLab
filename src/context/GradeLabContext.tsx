@@ -16,9 +16,12 @@ import {
 } from '@/src/lib/storage';
 import {
   AppSettings,
+  CalculateTab,
   CgpaCalculationResult,
   DraftSgpaState,
   GradeLabState,
+  PlanTab,
+  ResultsTab,
   RouteId,
   SemesterRecord,
   Subject,
@@ -33,21 +36,62 @@ export interface ToastMessage {
   onAction?: () => void;
 }
 
-const ROUTE_TITLES: Record<RouteId, string> = {
-  dashboard: 'GradeLab — Academic Performance Planner',
-  sgpa: 'SGPA Calculator — GradeLab',
-  cgpa: 'CGPA Calculator — GradeLab',
-  target: 'Target CGPA Simulator — GradeLab',
-  'what-if': 'What-if Grade Analysis — GradeLab',
-  records: 'Academic Records — GradeLab',
+const ROUTE_TITLES: Record<'overview' | 'results' | 'calculate' | 'plan' | 'settings' | 'report', string> = {
+  overview: 'GradeLab — Intelligent Academic Planner',
+  results: 'Results & Analysis — GradeLab',
+  calculate: 'Calculate SGPA & CGPA — GradeLab',
+  plan: 'Plan Ahead — GradeLab',
   settings: 'Settings — GradeLab',
+  report: 'Academic Report — GradeLab',
 };
+
+type CanonicalRoute = 'overview' | 'results' | 'calculate' | 'plan' | 'settings' | 'report';
+
+function resolveRoute(raw: RouteId): {
+  canonical: CanonicalRoute;
+  resultsTab?: ResultsTab;
+  calculateTab?: CalculateTab;
+  planTab?: PlanTab;
+} {
+  switch (raw) {
+    case 'results':
+      return { canonical: 'results' };
+    case 'records':
+      return { canonical: 'results', resultsTab: 'semesters' };
+    case 'what-if':
+      return { canonical: 'results', resultsTab: 'what-if' };
+    case 'calculate':
+      return { canonical: 'calculate' };
+    case 'sgpa':
+      return { canonical: 'calculate', calculateTab: 'sgpa' };
+    case 'cgpa':
+      return { canonical: 'calculate', calculateTab: 'cgpa' };
+    case 'plan':
+      return { canonical: 'plan' };
+    case 'target':
+      return { canonical: 'plan', planTab: 'roadmap' };
+    case 'settings':
+      return { canonical: 'settings' };
+    case 'report':
+      return { canonical: 'report' };
+    case 'dashboard':
+    case 'overview':
+    default:
+      return { canonical: 'overview' };
+  }
+}
 
 interface GradeLabContextValue {
   state: GradeLabState;
   cgpaSummary: CgpaCalculationResult;
-  activeRoute: RouteId;
-  navigate: (route: RouteId) => void;
+  activeRoute: CanonicalRoute;
+  resultsTab: ResultsTab;
+  setResultsTab: (tab: ResultsTab) => void;
+  calculateTab: CalculateTab;
+  setCalculateTab: (tab: CalculateTab) => void;
+  planTab: PlanTab;
+  setPlanTab: (tab: PlanTab) => void;
+  navigate: (route: RouteId, subTab?: string) => void;
   isDarkActive: boolean;
   storageWarning: string | null;
   dismissStorageWarning: () => void;
@@ -71,6 +115,7 @@ interface GradeLabContextValue {
   saveDraftAsSemester: (overwriteSemesterId?: string) => SemesterRecord;
   loadSemesterIntoDraft: (semester: SemesterRecord) => void;
   // Semester CRUD
+  upsertSemesterRecord: (record: SemesterRecord) => void;
   upsertSummarySemester: (
     semesterNumber: number,
     label: string,
@@ -110,20 +155,25 @@ interface GradeLabContextValue {
 const GradeLabContext = createContext<GradeLabContextValue | null>(null);
 
 const VALID_ROUTES: RouteId[] = [
+  'overview',
+  'results',
+  'calculate',
+  'plan',
+  'settings',
+  'report',
   'dashboard',
   'sgpa',
   'cgpa',
   'target',
   'what-if',
   'records',
-  'settings',
 ];
 
 function readRouteFromHash(): RouteId {
-  if (typeof window === 'undefined') return 'dashboard';
+  if (typeof window === 'undefined') return 'overview';
   const raw = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
   if (VALID_ROUTES.includes(raw as RouteId)) return raw as RouteId;
-  return 'dashboard';
+  return 'overview';
 }
 
 export function GradeLabProvider({ children }: { children: React.ReactNode }) {
@@ -131,7 +181,10 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
   const [demoState, setDemoState] = useState<GradeLabState | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
-  const [activeRoute, setActiveRoute] = useState<RouteId>('dashboard');
+  const [activeRoute, setActiveRoute] = useState<CanonicalRoute>('overview');
+  const [resultsTab, setResultsTab] = useState<ResultsTab>('semesters');
+  const [calculateTab, setCalculateTab] = useState<CalculateTab>('sgpa');
+  const [planTab, setPlanTab] = useState<PlanTab>('next');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [editingSemesterId, setEditingSemesterId] = useState<string | null>(null);
   const [isDarkActive, setIsDarkActive] = useState(false);
@@ -140,6 +193,20 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
 
   const isDemoMode = demoState !== null;
   const activeState = demoState ?? userState;
+
+  const applyRouteResolution = useCallback((route: RouteId, subTab?: string) => {
+    const resolved = resolveRoute(route);
+    setActiveRoute(resolved.canonical);
+    if (resolved.resultsTab) setResultsTab(resolved.resultsTab);
+    if (resolved.calculateTab) setCalculateTab(resolved.calculateTab);
+    if (resolved.planTab) setPlanTab(resolved.planTab);
+    if (subTab) {
+      if (resolved.canonical === 'results') setResultsTab(subTab as ResultsTab);
+      if (resolved.canonical === 'calculate') setCalculateTab(subTab as CalculateTab);
+      if (resolved.canonical === 'plan') setPlanTab(subTab as PlanTab);
+    }
+    return resolved.canonical;
+  }, []);
 
   // Hydrate real user records from localStorage & optional isolated demo session from sessionStorage
   useEffect(() => {
@@ -152,29 +219,29 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
     if (existingDemo) {
       setDemoState(existingDemo);
     }
-    setActiveRoute(readRouteFromHash());
+    applyRouteResolution(readRouteFromHash());
     setHydrated(true);
-  }, []);
+  }, [applyRouteResolution]);
 
   // Sync hash navigation for shareable deep links & browser back/forward
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onHashChange = () => setActiveRoute(readRouteFromHash());
+    const onHashChange = () => applyRouteResolution(readRouteFromHash());
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [applyRouteResolution]);
 
   // Update browser document title dynamically per page
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const baseTitle = ROUTE_TITLES[activeRoute] ?? ROUTE_TITLES.dashboard;
+    const baseTitle = ROUTE_TITLES[activeRoute] ?? ROUTE_TITLES.overview;
     document.title = isDemoMode ? `[Demo] ${baseTitle}` : baseTitle;
   }, [activeRoute, isDemoMode]);
 
-  const navigate = useCallback((route: RouteId) => {
-    setActiveRoute(route);
+  const navigate = useCallback((route: RouteId, subTab?: string) => {
+    const canonical = applyRouteResolution(route, subTab);
     if (typeof window !== 'undefined') {
-      const targetHash = route === 'dashboard' ? '' : `#/${route}`;
+      const targetHash = canonical === 'overview' ? '' : `#/${canonical}`;
       if (window.location.hash !== targetHash) {
         window.history.pushState(
           null,
@@ -184,7 +251,7 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, []);
+  }, [applyRouteResolution]);
 
   // Persist real user state ONLY to localStorage (never overwritten by demo mode)
   useEffect(() => {
@@ -316,9 +383,35 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
               : createInitialDraftSgpa(semester.semesterNumber).subjects,
         },
       }));
-      navigate('sgpa');
+      navigate('calculate', 'sgpa');
     },
     [applyStateUpdate, navigate]
+  );
+
+  const upsertSemesterRecord = useCallback(
+    (record: SemesterRecord) => {
+      const now = new Date().toISOString();
+      applyStateUpdate((prev) => {
+        const rest = prev.semesters.filter(
+          (s) =>
+            s.id !== record.id &&
+            !(
+              !s.isCumulativeBaseline &&
+              !record.isCumulativeBaseline &&
+              s.semesterNumber === record.semesterNumber
+            )
+        );
+        return {
+          ...prev,
+          semesters: [...rest, { ...record, updatedAt: now }].sort(
+            (a, b) => a.semesterNumber - b.semesterNumber
+          ),
+          isSampleData: prev === demoState ? true : false,
+          lastUpdated: now,
+        };
+      });
+    },
+    [applyStateUpdate, demoState]
   );
 
   const upsertSummarySemester = useCallback(
@@ -501,7 +594,7 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
       } else {
         setWalkthroughOpen(false);
       }
-      navigate('dashboard');
+      navigate('overview');
       pushToast({
         text: 'Entered Interactive Demo. Your real records remain untouched.',
         tone: 'neutral',
@@ -529,7 +622,7 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
       if (nextRoute) {
         navigate(nextRoute);
       } else {
-        navigate('dashboard');
+        navigate('overview');
       }
       pushToast({
         text: 'Exited Demo Mode. Your original records and settings are restored.',
@@ -573,6 +666,12 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
         state: activeState,
         cgpaSummary,
         activeRoute,
+        resultsTab,
+        setResultsTab,
+        calculateTab,
+        setCalculateTab,
+        planTab,
+        setPlanTab,
         navigate,
         isDarkActive,
         storageWarning,
@@ -594,6 +693,7 @@ export function GradeLabProvider({ children }: { children: React.ReactNode }) {
         setDraftSgpa,
         saveDraftAsSemester,
         loadSemesterIntoDraft,
+        upsertSemesterRecord,
         upsertSummarySemester,
         saveCumulativeBaseline,
         updateSemesterSubjects,

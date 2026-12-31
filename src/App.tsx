@@ -2,22 +2,19 @@ import * as React from 'react';
 import { AppShell } from '@/src/components/AppShell';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { GradeLabProvider, useGradeLab } from '@/src/context/GradeLabContext';
-import { DashboardPage } from '@/src/pages/DashboardPage';
+import { OverviewPage } from '@/src/pages/OverviewPage';
 
-const SgpaCalculatorPage = React.lazy(() =>
-  import('@/src/pages/SgpaCalculatorPage').then((m) => ({ default: m.SgpaCalculatorPage }))
+const ResultsPage = React.lazy(() =>
+  import('@/src/pages/ResultsPage').then((m) => ({ default: m.ResultsPage }))
 );
-const CgpaCalculatorPage = React.lazy(() =>
-  import('@/src/pages/CgpaCalculatorPage').then((m) => ({ default: m.CgpaCalculatorPage }))
+const CalculatePage = React.lazy(() =>
+  import('@/src/pages/CalculatePage').then((m) => ({ default: m.CalculatePage }))
 );
-const TargetSimulatorPage = React.lazy(() =>
-  import('@/src/pages/TargetSimulatorPage').then((m) => ({ default: m.TargetSimulatorPage }))
+const PlanAheadPage = React.lazy(() =>
+  import('@/src/pages/PlanAheadPage').then((m) => ({ default: m.PlanAheadPage }))
 );
-const WhatIfPage = React.lazy(() =>
-  import('@/src/pages/WhatIfPage').then((m) => ({ default: m.WhatIfPage }))
-);
-const RecordsPage = React.lazy(() =>
-  import('@/src/pages/RecordsPage').then((m) => ({ default: m.RecordsPage }))
+const ReportPage = React.lazy(() =>
+  import('@/src/pages/ReportPage').then((m) => ({ default: m.ReportPage }))
 );
 const SettingsPage = React.lazy(() =>
   import('@/src/pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
@@ -25,8 +22,8 @@ const SettingsPage = React.lazy(() =>
 
 function PageFallback() {
   return (
-    <div className="py-12 flex items-center justify-center text-sm text-ink-muted" role="status">
-      Loading view…
+    <div className="py-16 flex items-center justify-center text-xs text-ink-muted" role="status">
+      Loading…
     </div>
   );
 }
@@ -35,21 +32,19 @@ function GradeLabRouter() {
   const { activeRoute } = useGradeLab();
 
   switch (activeRoute) {
-    case 'sgpa':
-      return <SgpaCalculatorPage />;
-    case 'cgpa':
-      return <CgpaCalculatorPage />;
-    case 'target':
-      return <TargetSimulatorPage />;
-    case 'what-if':
-      return <WhatIfPage />;
-    case 'records':
-      return <RecordsPage />;
+    case 'results':
+      return <ResultsPage />;
+    case 'calculate':
+      return <CalculatePage />;
+    case 'plan':
+      return <PlanAheadPage />;
+    case 'report':
+      return <ReportPage />;
     case 'settings':
       return <SettingsPage />;
-    case 'dashboard':
+    case 'overview':
     default:
-      return <DashboardPage />;
+      return <OverviewPage />;
   }
 }
 

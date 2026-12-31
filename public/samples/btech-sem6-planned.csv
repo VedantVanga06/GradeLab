@@ -1,0 +1,16 @@
+University: Example Institute of Technology
+Program: B.Tech Computer Science & Engineering
+Semester: 6
+Academic Term: Spring 2027 (Sample)
+SGPA: 9.45
+Earned Credits: 20
+Total Credits: 124
+CGPA: 9.18
+
+Code,Subject Name,Credits,Grade,Type
+CS305,Distributed Systems,4,O,regular
+CS306,Information Security,4,A+,regular
+CS307,Database Internals,4,A+,regular
+CS322,Elective II: NLP,3,O,regular
+HU302,Engineering Economics,3,A+,regular
+CS305L,Distributed Systems Lab,2,O,regular

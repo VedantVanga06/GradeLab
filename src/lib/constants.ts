@@ -10,7 +10,7 @@ import {
   SemesterRecord,
 } from './types';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 export const PUBLIC_URL = 'https://grade-lab-three.vercel.app';
 export const GITHUB_URL = 'https://github.com/VedantVanga06/GradeLab';
 
@@ -95,6 +95,8 @@ export function createDefaultSettings(): AppSettings {
     defaultSemesterCount: 8,
     targetCgpa: 8.5,
     totalProgramCredits: 160,
+    placementThreshold: 7.5,
+    upcomingSemesterCredits: 20,
     policy: structuredClone(POLICY_PRESETS[0]),
   };
 }
@@ -289,43 +291,35 @@ export interface WalkthroughStep {
 export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: 'overview',
-    route: 'dashboard',
+    route: 'overview',
     title: 'Overview',
     description:
-      'See your current CGPA, latest SGPA, completed vs remaining credits, and semester-by-semester trend at a glance.',
-    tip: 'Notice the small note when any semester uses a rounded SGPA instead of full subject grades.',
+      'See your current CGPA, latest SGPA, completed vs remaining credits, and semester trend at a glance.',
+    tip: 'Rounded manual SGPAs are marked Est. so you always know what is exact.',
   },
   {
-    id: 'sgpa',
-    route: 'sgpa',
-    title: 'SGPA Calculator',
+    id: 'results',
+    route: 'results',
+    title: 'Results & Import',
     description:
-      'Enter courses with their credits and either letter grades or numeric grade points. Audit and non-credit courses follow your policy rules automatically.',
-    tip: 'Try changing a grade below — weighted points and SGPA update instantly without touching your real records.',
+      'Upload a marksheet (PDF, image, spreadsheet, DOCX, or text), review extracted grades, inspect insights, and test historical what-if changes.',
+    tip: 'Try clicking a sample result document in the Import tab to test the full extraction pipeline.',
   },
   {
-    id: 'cgpa',
-    route: 'cgpa',
-    title: 'CGPA Calculator',
+    id: 'calculate',
+    route: 'calculate',
+    title: 'Calculate',
     description:
-      'Combine all semesters using exact credit weighting. Mix detailed subject records with quick summary SGPAs when older mark sheets are not handy.',
-    tip: 'Compare credit-weighted CGPA against the simple unweighted average to see why unequal credits matter.',
+      'Use the SGPA and CGPA calculators for quick checks or full subject-wise tracking with keyboard-friendly editing.',
+    tip: 'Press Enter inside any subject row to jump straight down to the next course.',
   },
   {
-    id: 'target',
-    route: 'target',
-    title: 'Target Simulator',
+    id: 'plan',
+    route: 'plan',
+    title: 'Plan ahead',
     description:
-      'Find out the exact average SGPA you need across remaining credits to hit your graduation goal, and test Conservative, Balanced, or Ambitious paths.',
-    tip: 'Drag the upcoming semester sliders to watch your projected CGPA trajectory move in real time.',
-  },
-  {
-    id: 'what-if',
-    route: 'what-if',
-    title: 'What-if Analysis',
-    description:
-      'Test hypothetical grade improvements on a completed or draft semester before saving anything. High-credit subjects with the largest impact are highlighted.',
-    tip: 'Nothing is overwritten until you explicitly click Apply to record.',
+      'Check what you need next semester, map your full graduation roadmap with unequal credits, and find attainable subject grade combinations.',
+    tip: 'Drag the interactive SGPA slider to compare scenarios mathematically.',
   },
 ];
 

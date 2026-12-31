@@ -1,0 +1,17 @@
+University: Example Institute of Technology
+Program: B.Tech Computer Science & Engineering
+Semester: 5
+Academic Term: Monsoon 2026
+SGPA: 8.60
+CGPA: 9.13
+Total Credits: 104
+Earned Credits: 20
+
+Code,Subject Name,Credits,Internal,External,Total,Grade,Type
+CS301,Machine Learning,4,36,52,88,A+,regular
+CS302,Compiler Design,4,31,47,78,A,regular
+CS303,Computer Networks,4,35,51,86,A+,regular
+CS304,Software Engineering,3,30,49,79,A,regular
+CS321,Elective I: Cloud Systems,3,29,48,77,A,regular
+CS301L,ML & Systems Lab,2,46,49,95,O,regular
+HU301,Professional Ethics,2,0,0,0,P,audit

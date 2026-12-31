@@ -1,0 +1,238 @@
+export const SCHEMA_VERSION = 1;
+
+export type SubjectType = 'regular' | 'audit' | 'non-credit' | 'excluded';
+
+export type GradeInputMode = 'letter' | 'numeric';
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+export type FailedSubjectPolicy = 'include_zero' | 'exclude_from_gpa';
+
+export type NonStandardCreditPolicy = 'exclude_from_gpa' | 'include_in_gpa';
+
+export type RouteId =
+  | 'dashboard'
+  | 'sgpa'
+  | 'cgpa'
+  | 'target'
+  | 'what-if'
+  | 'records'
+  | 'settings';
+
+export interface GradeScaleEntry {
+  id: string;
+  letter: string;
+  points: number;
+  label: string;
+  isPassing: boolean;
+}
+
+export interface GradingPolicy {
+  presetId: string;
+  name: string;
+  description: string;
+  maxGradePoint: number;
+  failedPolicy: FailedSubjectPolicy;
+  auditPolicy: NonStandardCreditPolicy;
+  nonCreditPolicy: NonStandardCreditPolicy;
+  excludedPolicy: NonStandardCreditPolicy;
+  countFailedAsEarnedCredits: boolean;
+  scale: GradeScaleEntry[];
+}
+
+export interface Subject {
+  id: string;
+  name: string;
+  code?: string;
+  credits: number;
+  gradeMode: GradeInputMode;
+  letterGrade?: string;
+  numericGrade?: number;
+  type: SubjectType;
+}
+
+export interface SemesterRecord {
+  id: string;
+  semesterNumber: number;
+  label: string;
+  academicTerm?: string;
+  /**
+   * 'detailed' means subjects are recorded and exact weighted grade points
+   * are computed from them. 'summary' means only SGPA and total credits
+   * were entered manually (approximate when SGPA is rounded).
+   */
+  entryMode: 'detailed' | 'summary';
+  subjects: Subject[];
+  manualSgpa?: number;
+  manualCredits?: number;
+  updatedAt: string;
+}
+
+export interface AppSettings {
+  theme: ThemeMode;
+  decimalPrecision: 2 | 3 | 4;
+  defaultSemesterCount: number;
+  targetCgpa: number;
+  totalProgramCredits: number;
+  policy: GradingPolicy;
+}
+
+export interface DraftSgpaState {
+  semesterNumber: number;
+  label: string;
+  academicTerm: string;
+  subjects: Subject[];
+}
+
+export interface GradeLabState {
+  schemaVersion: number;
+  semesters: SemesterRecord[];
+  draftSgpa: DraftSgpaState;
+  settings: AppSettings;
+  isSampleData: boolean;
+  lastUpdated: string;
+}
+
+export interface SubjectCalculationResult {
+  subject: Subject;
+  resolvedGradePoint: number | null;
+  resolvedLetter: string;
+  isPassing: boolean;
+  includedInGpa: boolean;
+  includedInEarnedCredits: boolean;
+  weightedPoints: number;
+  applicableCredits: number;
+  reason: string;
+  error?: string;
+}
+
+export interface SgpaCalculationResult {
+  sgpa: number | null;
+  totalWeightedPoints: number;
+  applicableCredits: number;
+  earnedCredits: number;
+  registeredCredits: number;
+  excludedCredits: number;
+  subjectResults: SubjectCalculationResult[];
+  warnings: string[];
+  hasErrors: boolean;
+  errorMessages: string[];
+}
+
+export interface SemesterSummaryCalculation {
+  semesterId: string;
+  semesterNumber: number;
+  label: string;
+  entryMode: 'detailed' | 'summary';
+  sgpa: number | null;
+  applicableCredits: number;
+  earnedCredits: number;
+  weightedPoints: number;
+  isApproximate: boolean;
+  cumulativeCgpa: number | null;
+  cumulativeCredits: number;
+  hasErrors: boolean;
+  warnings: string[];
+}
+
+export interface CgpaCalculationResult {
+  cgpa: number | null;
+  naiveAverageSgpa: number | null;
+  totalWeightedPoints: number;
+  totalApplicableCredits: number;
+  totalEarnedCredits: number;
+  includedSemesterCount: number;
+  hasApproximateSemesters: boolean;
+  approximateSemesterNumbers: number[];
+  hasUnequalCredits: boolean;
+  semesterSummaries: SemesterSummaryCalculation[];
+  warnings: string[];
+}
+
+export interface FutureSemesterPlan {
+  semesterNumber: number;
+  credits: number;
+  plannedSgpa: number;
+}
+
+export interface TargetSimulationInput {
+  currentCgpa: number;
+  completedCredits: number;
+  /** Optional exact weighted grade points when sourced from detailed records. */
+  exactExistingWeightedPoints?: number;
+  remainingSemesters: FutureSemesterPlan[];
+  targetCgpa: number;
+  maxGradePoint: number;
+}
+
+export interface ProjectedSemesterPoint {
+  semesterNumber: number;
+  credits: number;
+  plannedSgpa: number;
+  cumulativeCredits: number;
+  cumulativeWeightedPoints: number;
+  projectedCgpa: number;
+}
+
+export type TargetFeasibility =
+  | 'achievable'
+  | 'already_achieved'
+  | 'exact_maximum'
+  | 'impossible'
+  | 'invalid';
+
+export interface TargetSimulationResult {
+  isValid: boolean;
+  errorMessage?: string;
+  feasibility: TargetFeasibility;
+  existingWeightedPoints: number;
+  remainingCredits: number;
+  totalProjectedCredits: number;
+  requiredAverageSgpa: number | null;
+  maxAchievableCgpa: number | null;
+  minAchievableCgpa: number | null;
+  shortfallFromTarget: number | null;
+  plannedFinalCgpa: number | null;
+  projectedSeries: ProjectedSemesterPoint[];
+  scenarios: {
+    realistic: { label: string; averageSgpa: number; finalCgpa: number | null };
+    optimistic: { label: string; averageSgpa: number; finalCgpa: number | null };
+    maximum: { label: string; averageSgpa: number; finalCgpa: number | null };
+  };
+}
+
+export interface SubjectImpactRow {
+  subjectId: string;
+  name: string;
+  code?: string;
+  credits: number;
+  currentPoint: number | null;
+  simulatedPoint: number | null;
+  currentLetter: string;
+  simulatedLetter: string;
+  sgpaDelta: number;
+  cgpaDelta: number;
+  /** Gain in SGPA if this subject were raised to max grade point from current. */
+  maxPotentialSgpaGain: number;
+  /** Gain in CGPA if this subject were raised to max grade point from current. */
+  maxPotentialCgpaGain: number;
+  isModified: boolean;
+}
+
+export interface WhatIfResult {
+  currentSgpa: SgpaCalculationResult;
+  simulatedSgpa: SgpaCalculationResult;
+  sgpaDelta: number | null;
+  currentCgpa: number | null;
+  simulatedCgpa: number | null;
+  cgpaDelta: number | null;
+  impacts: SubjectImpactRow[];
+  highestLeverageSubjectId: string | null;
+}
+
+export interface ImportValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  data?: GradeLabState;
+}

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { QuickBaselineDialog } from '@/src/components/QuickBaselineDialog';
 import { Button } from '@/src/components/ui/button';
+import { Badge } from '@/src/components/ui/controls';
 import { useGradeLab } from '@/src/context/GradeLabContext';
 import {
   calculateTargetSimulation,
@@ -51,15 +52,15 @@ export function DashboardPage() {
     termSemesters.length > 0
       ? termSemesters[termSemesters.length - 1]
       : validSemesters.length > 0
-      ? validSemesters[validSemesters.length - 1]
-      : null;
+        ? validSemesters[validSemesters.length - 1]
+        : null;
   const prevSem =
     termSemesters.length > 1 ? termSemesters[termSemesters.length - 2] : null;
   const sgpaChange =
     latestSem?.sgpa !== null &&
-    latestSem?.sgpa !== undefined &&
-    prevSem?.sgpa !== null &&
-    prevSem?.sgpa !== undefined
+      latestSem?.sgpa !== undefined &&
+      prevSem?.sgpa !== null &&
+      prevSem?.sgpa !== undefined
       ? latestSem.sgpa - prevSem.sgpa
       : null;
 
@@ -79,8 +80,8 @@ export function DashboardPage() {
     const remPlan = isDemoMode
       ? DEMO_REMAINING_SEMESTERS
       : remainingCredits > 0
-      ? [{ semesterNumber: 99, credits: remainingCredits, plannedSgpa: maxGp }]
-      : [];
+        ? [{ semesterNumber: 99, credits: remainingCredits, plannedSgpa: maxGp }]
+        : [];
     return calculateTargetSimulation({
       currentCgpa: cgpaSummary.cgpa,
       completedCredits: cgpaSummary.totalApplicableCredits,
@@ -113,17 +114,17 @@ export function DashboardPage() {
   })();
 
   return (
-    <div className="space-y-7">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-5">
+    <div className="space-y-5">
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3.5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">
             Academic Overview
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
+          <p className="mt-0.5 text-xs text-ink-muted">
             {hasData
-              ? `${termSemesters.length > 0 ? `${termSemesters.length} semester${termSemesters.length === 1 ? '' : 's'} recorded` : 'Cumulative baseline saved'} · ${formatCredits(cgpaSummary.totalApplicableCredits)} credits completed · ${maxGp}-point scale`
-              : `Fast, private SGPA & CGPA planning on a configurable ${maxGp}-point scale`}
+              ? `${termSemesters.length > 0 ? `${termSemesters.length} semester${termSemesters.length === 1 ? '' : 's'} recorded` : 'Cumulative baseline saved'} · ${formatCredits(cgpaSummary.totalApplicableCredits)} credits completed · ${maxGp}-pt scale`
+              : `Private SGPA & CGPA planner on a configurable ${maxGp}-point scale`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -159,29 +160,34 @@ export function DashboardPage() {
         <>
           {/* Primary KPI Strip */}
           <section aria-label="Academic summary metrics">
-            <div className="grid grid-cols-2 lg:grid-cols-4 border border-line rounded-lg bg-surface divide-y lg:divide-y-0 lg:divide-x divide-line overflow-hidden">
-              <div className="p-4 sm:p-5">
-                <div className="text-xs font-medium text-ink-muted">Current CGPA</div>
-                <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-ink tabular-nums">
+            <div className="surface-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-line overflow-hidden">
+              <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                    Current CGPA
+                  </span>
+                  <Badge tone={cgpaSummary.hasApproximateSemesters ? 'warning' : 'positive'}>
+                    {cgpaSummary.hasApproximateSemesters ? 'Est.' : 'Exact'}
+                  </Badge>
+                </div>
+                <div className="mt-1.5 font-mono text-[28px] leading-none font-semibold tracking-tight text-ink tabular-nums">
                   {formatScore(cgpaSummary.cgpa, precision)}
                 </div>
-                <div className="mt-1 text-xs text-ink-secondary tabular-nums">
-                  {cgpaSummary.hasApproximateSemesters ? (
-                    <span className="text-warning">Estimated (includes rounded GPA)</span>
-                  ) : (
-                    <span>Exact · out of {maxGp}.00</span>
-                  )}
+                <div className="mt-1.5 text-[11.5px] text-ink-muted tabular-nums">
+                  {cgpaSummary.hasApproximateSemesters
+                    ? 'Includes rounded GPA input'
+                    : `Out of ${maxGp}.00 scale`}
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5 border-l lg:border-l-0 border-line">
-                <div className="text-xs font-medium text-ink-muted">
+              <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-l lg:border-l-0 border-line flex flex-col justify-between">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                   {latestSem?.isCumulativeBaseline ? 'Baseline CGPA' : 'Latest SGPA'}
                 </div>
-                <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-ink tabular-nums">
+                <div className="mt-1.5 font-mono text-[28px] leading-none font-semibold tracking-tight text-ink tabular-nums">
                   {formatScore(latestSem?.sgpa, precision)}
                 </div>
-                <div className="mt-1 text-xs text-ink-secondary tabular-nums">
+                <div className="mt-1.5 text-[11.5px] text-ink-muted tabular-nums">
                   {latestSem ? (
                     <>
                       <span>{latestSem.isCumulativeBaseline ? 'Prior summary' : latestSem.label}</span>
@@ -191,9 +197,9 @@ export function DashboardPage() {
                           <span
                             className={
                               sgpaChange > 0
-                                ? 'text-positive'
+                                ? 'text-positive font-medium'
                                 : sgpaChange < 0
-                                ? 'text-danger'
+                                ? 'text-danger font-medium'
                                 : 'text-ink-muted'
                             }
                           >
@@ -208,33 +214,41 @@ export function DashboardPage() {
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5">
-                <div className="text-xs font-medium text-ink-muted">Completed Credits</div>
-                <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-ink tabular-nums">
+              <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col justify-between">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                  Completed Credits
+                </div>
+                <div className="mt-1.5 font-mono text-[28px] leading-none font-semibold tracking-tight text-ink tabular-nums">
                   {formatCredits(cgpaSummary.totalEarnedCredits)}
                 </div>
-                <div className="mt-1 text-xs text-ink-secondary tabular-nums">
+                <div className="mt-1.5 text-[11.5px] text-ink-muted tabular-nums">
                   {formatCredits(remainingCredits)} remaining · {formatScore(creditProgressPct, 0)}%
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5 border-l lg:border-l-0 border-line">
-                <div className="text-xs font-medium text-ink-muted">Target CGPA</div>
-                <div className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-ink tabular-nums">
+              <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-l lg:border-l-0 border-line flex flex-col justify-between">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                  Target CGPA
+                </div>
+                <div className="mt-1.5 font-mono text-[28px] leading-none font-semibold tracking-tight text-ink tabular-nums">
                   {formatScore(targetCgpa, precision)}
                 </div>
-                <div className="mt-1 text-xs text-ink-secondary tabular-nums">
+                <div className="mt-1.5 text-[11.5px] text-ink-muted tabular-nums">
                   {targetOverview?.isValid && targetOverview.feasibility === 'impossible' ? (
-                    <span className="text-danger">
-                      Unreachable (max {formatScore(targetOverview.maxAchievableCgpa, precision)})
+                    <span className="text-danger font-medium">
+                      Max {formatScore(targetOverview.maxAchievableCgpa, precision)}
                     </span>
                   ) : targetOverview?.isValid && targetOverview.feasibility === 'achievable' ? (
                     <span>
-                      Need <span className="font-mono font-medium text-ink">{formatScore(targetOverview.requiredAverageSgpa, precision)}</span> avg
+                      Need{' '}
+                      <span className="font-mono font-medium text-ink">
+                        {formatScore(targetOverview.requiredAverageSgpa, precision)}
+                      </span>{' '}
+                      avg
                     </span>
                   ) : gapToTarget !== null && gapToTarget >= 0 ? (
-                    <span className="text-positive">
-                      {formatDelta(gapToTarget, precision)} ahead of target
+                    <span className="text-positive font-medium">
+                      {formatDelta(gapToTarget, precision)} ahead
                     </span>
                   ) : (
                     <span>{formatScore(Math.abs(gapToTarget ?? 0), precision)} below target</span>
@@ -245,30 +259,30 @@ export function DashboardPage() {
           </section>
 
           {/* Performance Chart + Progress Overview */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            <section className="lg:col-span-8 rounded-lg border border-line bg-surface p-5 sm:p-6 flex flex-col">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <section className="lg:col-span-8 surface-card p-4 sm:p-5 flex flex-col">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
                 <div>
-                  <h2 className="text-base font-semibold text-ink">
+                  <h2 className="text-[13.5px] font-semibold text-ink">
                     Semester-wise Performance
                   </h2>
-                  <p className="text-xs text-ink-muted mt-0.5">
+                  <p className="text-[11.5px] text-ink-muted mt-0.5">
                     Term SGPA alongside cumulative credit-weighted CGPA
                   </p>
                 </div>
-                <div className="flex items-center gap-4 text-xs text-ink-secondary">
+                <div className="flex items-center gap-3.5 text-[11.5px] text-ink-secondary">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2 w-4 rounded-xs bg-accent" aria-hidden="true" />
+                    <span className="inline-block h-2 w-3.5 rounded-xs bg-accent" aria-hidden="true" />
                     SGPA
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2 w-4 rounded-xs bg-positive" aria-hidden="true" />
+                    <span className="inline-block h-2 w-3.5 rounded-xs bg-positive" aria-hidden="true" />
                     Cumulative CGPA
                   </span>
                 </div>
               </div>
 
-              <div className="h-64 w-full min-w-0">
+              <div className="h-[248px] w-full min-w-0">
                 <React.Suspense
                   fallback={
                     <div className="h-full w-full flex items-center justify-center text-xs text-ink-muted">
@@ -288,17 +302,17 @@ export function DashboardPage() {
             </section>
 
             {/* Academic Progress & Target Snapshot */}
-            <section className="lg:col-span-4 rounded-lg border border-line bg-surface p-5 sm:p-6 flex flex-col justify-between gap-5">
+            <section className="lg:col-span-4 surface-card p-4 sm:p-5 flex flex-col justify-between gap-4">
               <div>
-                <h2 className="text-base font-semibold text-ink">
+                <h2 className="text-[13.5px] font-semibold text-ink">
                   Degree Progress
                 </h2>
-                <p className="text-xs text-ink-muted mt-0.5">
+                <p className="text-[11.5px] text-ink-muted mt-0.5">
                   Earned credits toward your planned total
                 </p>
 
-                <div className="mt-4">
-                  <div className="flex items-baseline justify-between text-sm mb-2">
+                <div className="mt-3.5">
+                  <div className="flex items-baseline justify-between text-[13px] mb-1.5">
                     <span className="font-mono font-semibold text-ink tabular-nums">
                       {formatCredits(cgpaSummary.totalEarnedCredits)} / {formatCredits(totalProgramCredits)} cr
                     </span>
@@ -306,7 +320,7 @@ export function DashboardPage() {
                       {formatScore(creditProgressPct, 1)}%
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-subtle overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-subtle overflow-hidden">
                     <div
                       className="h-full bg-accent rounded-full transition-all duration-300"
                       style={{ width: `${creditProgressPct}%` }}
@@ -314,7 +328,7 @@ export function DashboardPage() {
                   </div>
                 </div>
 
-                <dl className="mt-5 space-y-2.5 border-t border-line pt-4 text-sm">
+                <dl className="mt-4 space-y-2 border-t border-line pt-3 text-[13px]">
                   <div className="flex items-center justify-between">
                     <dt className="text-ink-secondary">Remaining credits</dt>
                     <dd className="font-mono font-medium text-ink tabular-nums">
@@ -331,9 +345,8 @@ export function DashboardPage() {
                     <div className="flex items-center justify-between">
                       <dt className="text-ink-secondary">Req. avg. SGPA</dt>
                       <dd
-                        className={`font-mono font-semibold tabular-nums ${
-                          targetOverview.feasibility === 'impossible' ? 'text-danger' : 'text-accent'
-                        }`}
+                        className={`font-mono font-semibold tabular-nums ${targetOverview.feasibility === 'impossible' ? 'text-danger' : 'text-accent'
+                          }`}
                       >
                         {formatScore(targetOverview.requiredAverageSgpa, precision)}
                       </dd>
@@ -356,16 +369,16 @@ export function DashboardPage() {
                 </dl>
               </div>
 
-              <Button variant="outline" className="w-full" onClick={() => navigate('target')}>
+              <Button variant="outline" size="sm" className="w-full" onClick={() => navigate('target')}>
                 Open Target Simulator
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </section>
           </div>
 
           {/* Calculation Notes */}
           {cgpaSummary.warnings.length > 0 && (
-            <div className="rounded-lg border border-line bg-subtle px-4 py-3 text-xs text-ink-secondary space-y-1">
+            <div className="rounded-lg border border-line bg-elevated px-4 py-2.5 text-[11.5px] text-ink-secondary space-y-0.5">
               {cgpaSummary.warnings.map((w, idx) => (
                 <p key={idx}>{w}</p>
               ))}
@@ -373,24 +386,24 @@ export function DashboardPage() {
           )}
         </>
       ) : (
-        /* Clear 10-Second Onboarding Empty State */
-        <section className="rounded-lg border border-line bg-surface p-6 sm:p-8">
+        /* Crisp 10-Second Onboarding Empty State */
+        <section className="surface-card p-5 sm:p-7">
           <div className="max-w-2xl">
-            <h2 className="text-xl font-semibold tracking-tight text-ink">
+            <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-ink">
               Plan your semester grades and graduation CGPA with precision.
             </h2>
-            <p className="mt-2 text-sm text-ink-secondary leading-relaxed">
-              GradeLab computes exact credit-weighted SGPA/CGPA, shows what you need in remaining semesters to reach your target, and lets you test grade improvements safely — all in your browser.
+            <p className="mt-1.5 text-[13px] text-ink-secondary leading-relaxed">
+              GradeLab computes exact credit-weighted SGPA/CGPA, shows what you need across remaining terms to reach your target, and lets you test grade improvements safely — entirely in your browser.
             </p>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="rounded-lg border border-line bg-canvas p-5 flex flex-col justify-between gap-4">
+          <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div className="rounded-lg border border-line bg-elevated p-4 flex flex-col justify-between gap-4">
               <div>
-                <div className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-accent-soft text-accent">
+                <div className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-accent-soft text-accent border border-accent/20">
                   <Calculator className="h-4 w-4" />
                 </div>
-                <h3 className="mt-3 text-sm font-semibold text-ink">Calculate my SGPA</h3>
+                <h3 className="mt-3 text-[13.5px] font-semibold text-ink">Calculate my SGPA</h3>
                 <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
                   Add subjects, credits, and grades for an exact credit-weighted semester result.
                 </p>
@@ -401,12 +414,12 @@ export function DashboardPage() {
               </Button>
             </div>
 
-            <div className="rounded-lg border border-line bg-canvas p-5 flex flex-col justify-between gap-4">
+            <div className="rounded-lg border border-line bg-elevated p-4 flex flex-col justify-between gap-4">
               <div>
-                <div className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-positive-soft text-positive">
+                <div className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-positive-soft text-positive border border-positive/20">
                   <Sigma className="h-4 w-4" />
                 </div>
-                <h3 className="mt-3 text-sm font-semibold text-ink">Track my CGPA</h3>
+                <h3 className="mt-3 text-[13.5px] font-semibold text-ink">Track my CGPA</h3>
                 <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
                   Start with your current CGPA and completed credits, or{' '}
                   <button
@@ -430,12 +443,12 @@ export function DashboardPage() {
               </Button>
             </div>
 
-            <div className="rounded-lg border border-accent/35 bg-accent-soft/50 p-5 flex flex-col justify-between gap-4">
+            <div className="rounded-lg border border-accent/30 bg-accent-soft/50 p-4 flex flex-col justify-between gap-4">
               <div>
                 <div className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-accent text-accent-ink">
                   <Play className="h-4 w-4" />
                 </div>
-                <h3 className="mt-3 text-sm font-semibold text-ink">Explore interactive demo</h3>
+                <h3 className="mt-3 text-[13.5px] font-semibold text-ink">Explore interactive demo</h3>
                 <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
                   Load a fictional B.Tech student (5 completed, 3 upcoming terms) with an optional guided tour.
                 </p>
@@ -452,10 +465,10 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-muted border-t border-line pt-4">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11.5px] text-ink-muted border-t border-line pt-3">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-positive" />
-              No sign-up required. Stored only in your browser.
+              No sign-up required · Stored only in your browser
             </span>
             <span>Exact subject-level math kept separate from rounded GPA estimates.</span>
           </div>
@@ -464,8 +477,10 @@ export function DashboardPage() {
 
       {/* Quick Actions */}
       <section aria-label="Planning tools">
-        <h2 className="text-sm font-semibold text-ink mb-3">Planning tools</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-2.5">
+          Planning tools
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {[
             {
               route: 'sgpa' as const,
@@ -498,14 +513,14 @@ export function DashboardPage() {
                 key={tool.route}
                 type="button"
                 onClick={() => navigate(tool.route)}
-                className="group text-left rounded-lg border border-line bg-surface p-4 hover:border-line-strong transition-colors duration-150 cursor-pointer flex flex-col gap-1.5"
+                className="group surface-card text-left p-3.5 hover:border-line-strong transition-colors duration-150 cursor-pointer flex flex-col gap-1"
               >
                 <div className="flex items-center justify-between">
                   <Icon className="h-4 w-4 text-accent" />
-                  <ArrowRight className="h-3.5 w-3.5 text-ink-muted group-hover:text-ink transition-colors" />
+                  <ArrowRight className="h-3.5 w-3.5 text-ink-muted group-hover:text-ink group-hover:translate-x-0.5 transition-all" />
                 </div>
-                <div className="text-sm font-semibold text-ink">{tool.title}</div>
-                <p className="text-xs text-ink-secondary leading-relaxed">{tool.desc}</p>
+                <div className="text-[13px] font-semibold text-ink mt-1">{tool.title}</div>
+                <p className="text-[11.5px] text-ink-secondary leading-relaxed">{tool.desc}</p>
               </button>
             );
           })}

@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { QuickBaselineDialog } from '@/src/components/QuickBaselineDialog';
 import { Button } from '@/src/components/ui/button';
-import { Input } from '@/src/components/ui/controls';
+import { Badge, Input } from '@/src/components/ui/controls';
 import { useGradeLab } from '@/src/context/GradeLabContext';
 import {
   calculateSgpa,
@@ -124,36 +124,36 @@ export function CgpaCalculatorPage() {
       : null;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-5">
+    <div className="space-y-4">
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3.5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">
             CGPA Calculator
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Credit-weighted cumulative performance across semesters. Detailed subject records take priority over rounded SGPAs.
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Credit-weighted cumulative tracking · Exact subject records take priority over rounded SGPAs.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Button variant="outline" size="sm" onClick={() => setQuickOpen(true)}>
             <Zap className="h-3.5 w-3.5" />
             {baselineRecord ? 'Edit baseline' : 'Start with current CGPA'}
           </Button>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-ink-muted">Semesters</span>
-            <div className="inline-flex items-center border border-line rounded-md bg-surface">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-medium text-ink-muted">Semesters</span>
+            <div className="inline-flex items-center border border-line rounded-md bg-elevated">
               <button
                 type="button"
                 onClick={() => setSemesterCount(semesterCount - 1)}
                 aria-label="Decrease semester count"
                 disabled={semesterCount <= 1}
-                className="inline-flex h-8 w-8 items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-7 w-7 items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle disabled:opacity-40 cursor-pointer"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
-              <span className="w-8 text-center font-mono text-sm font-medium tabular-nums">
+              <span className="w-7 text-center font-mono text-xs font-medium tabular-nums">
                 {semesterCount}
               </span>
               <button
@@ -161,7 +161,7 @@ export function CgpaCalculatorPage() {
                 onClick={() => setSemesterCount(semesterCount + 1)}
                 aria-label="Increase semester count"
                 disabled={semesterCount >= 12}
-                className="inline-flex h-8 w-8 items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-7 w-7 items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle disabled:opacity-40 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -170,67 +170,73 @@ export function CgpaCalculatorPage() {
         </div>
       </div>
 
-      {/* Live Cumulative Summary */}
-      <section className="rounded-lg border border-line bg-surface p-5 sm:p-6">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-4">
-            <div className="text-xs font-medium text-ink-muted">Cumulative CGPA</div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-4xl font-semibold tracking-tight text-ink tabular-nums">
-                {formatScore(cgpaSummary.cgpa, precision)}
-              </span>
-              <span className="font-mono text-sm text-ink-muted tabular-nums">
-                / {maxGp}.00
-              </span>
+      {/* Compact Live Cumulative Summary */}
+      <section className="surface-card overflow-hidden">
+        <div className="flex flex-col md:flex-row md:items-stretch md:divide-x divide-y md:divide-y-0 divide-line">
+          <div className="px-4 py-3.5 sm:px-5 sm:py-4 md:w-[36%] bg-elevated/55 flex items-center justify-between md:block">
+            <div>
+              <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                Cumulative CGPA
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-mono text-[32px] sm:text-[36px] leading-none font-semibold tracking-tight text-ink tabular-nums">
+                  {formatScore(cgpaSummary.cgpa, precision)}
+                </span>
+                <span className="font-mono text-xs text-ink-muted tabular-nums">
+                  / {maxGp}.00
+                </span>
+              </div>
             </div>
-            {cgpaSummary.hasApproximateSemesters && (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-warning">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                Approximate (contains manual SGPAs)
-              </p>
-            )}
+            {cgpaSummary.hasApproximateSemesters ? (
+              <Badge tone="warning" className="md:mt-2">
+                <AlertTriangle className="h-3 w-3" />
+                Estimated
+              </Badge>
+            ) : cgpaSummary.cgpa !== null ? (
+              <Badge tone="positive" className="md:mt-2">Exact</Badge>
+            ) : null}
           </div>
 
-          <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-3 gap-4 md:border-l md:border-line md:pl-6">
-            <div>
-              <div className="text-xs text-ink-muted">Total weighted points</div>
-              <div className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">
+          <div className="flex-1 grid grid-cols-3 divide-x divide-line">
+            <div className="px-3 py-3 sm:px-4 sm:py-4 flex flex-col justify-between">
+              <div className="text-[11px] font-medium text-ink-muted">Weighted pts</div>
+              <div className="mt-1.5 font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums">
                 {formatScore(cgpaSummary.totalWeightedPoints, 2)}
               </div>
             </div>
-            <div>
-              <div className="text-xs text-ink-muted">Total applicable credits</div>
-              <div className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">
+            <div className="px-3 py-3 sm:px-4 sm:py-4 flex flex-col justify-between">
+              <div className="text-[11px] font-medium text-ink-muted">Total credits</div>
+              <div className="mt-1.5 font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums">
                 {formatCredits(cgpaSummary.totalApplicableCredits)}
               </div>
             </div>
-            <div>
-              <div className="text-xs text-ink-muted">Simple SGPA avg</div>
-              <div className="mt-1 font-mono text-lg font-semibold text-ink-secondary tabular-nums">
+            <div className="px-3 py-3 sm:px-4 sm:py-4 flex flex-col justify-between">
+              <div className="text-[11px] font-medium text-ink-muted">Simple avg</div>
+              <div className="mt-1.5 font-mono text-lg sm:text-xl font-semibold text-ink-secondary tabular-nums">
                 {formatScore(cgpaSummary.naiveAverageSgpa, precision)}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+        <div className="border-t border-line bg-subtle/40 px-4 py-2 sm:px-5 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-ink-muted">
           <span className="font-mono tabular-nums">
-            CGPA = Σ(exact weighted grade points) / Σ(applicable credits)
+            CGPA = Σ(weighted grade points) ÷ Σ(applicable credits)
           </span>
           {cgpaSummary.hasUnequalCredits && differenceFromNaive !== null && (
             <span>
               Credit weighting shifts CGPA by {differenceFromNaive >= 0 ? '+' : ''}
-              {formatScore(differenceFromNaive, precision)} vs unweighted average.
+              {formatScore(differenceFromNaive, precision)} vs simple avg.
             </span>
           )}
         </div>
       </section>
 
       {/* Semester Table */}
-      <section className="rounded-lg border border-line bg-surface overflow-hidden">
-        <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-ink">Semester breakdown</h2>
-          <span className="text-xs text-ink-muted">
+      <section className="surface-card overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-line flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[13px] font-semibold text-ink">Semester breakdown</h2>
+          <span className="text-[11.5px] text-ink-muted">
             Detailed records use exact subject points automatically
           </span>
         </div>
@@ -242,35 +248,37 @@ export function CgpaCalculatorPage() {
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-sm">
+          <table className="w-full min-w-[700px] text-[13px]">
             <thead>
-              <tr className="border-b border-line bg-subtle/60 text-left text-xs font-medium text-ink-muted">
-                <th className="py-2.5 pl-4 pr-2 w-[22%]">Semester</th>
-                <th className="py-2.5 px-2 w-[18%]">Source</th>
-                <th className="py-2.5 px-2 w-[14%] text-right">SGPA</th>
-                <th className="py-2.5 px-2 w-[14%] text-right">Credits</th>
-                <th className="py-2.5 px-2 w-[16%] text-right">Cumulative</th>
-                <th className="py-2.5 pl-2 pr-4 w-[16%] text-right">Action</th>
+              <tr className="border-b border-line bg-subtle/50 text-left text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                <th className="py-2 pl-4 pr-2 w-[24%]">Semester</th>
+                <th className="py-2 px-2 w-[18%]">Source</th>
+                <th className="py-2 px-2 w-[14%] text-right">SGPA</th>
+                <th className="py-2 px-2 w-[14%] text-right">Credits</th>
+                <th className="py-2 px-2 w-[14%] text-right">Cumulative</th>
+                <th className="py-2 pl-2 pr-4 w-[16%] text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {baselineRecord && (
-                <tr className="bg-subtle/35">
-                  <td className="py-2.5 pl-4 pr-2 font-medium text-ink">
+                <tr className="bg-elevated/60">
+                  <td className="py-2 pl-4 pr-2 font-medium text-ink">
                     <div>{baselineRecord.label}</div>
-                    <div className="text-xs font-normal text-ink-muted">Cumulative summary</div>
+                    <div className="text-[11px] font-normal text-ink-muted">Cumulative summary</div>
                   </td>
-                  <td className="py-2.5 px-2 text-xs text-warning">Est. · Prior baseline</td>
-                  <td className="py-2.5 px-2 text-right font-mono font-medium text-ink tabular-nums">
+                  <td className="py-2 px-2">
+                    <Badge tone="warning">Est. · Baseline</Badge>
+                  </td>
+                  <td className="py-2 px-2 text-right font-mono font-medium text-ink tabular-nums">
                     {formatScore(baselineRecord.manualSgpa, precision)}
                   </td>
-                  <td className="py-2.5 px-2 text-right font-mono text-ink-secondary tabular-nums">
+                  <td className="py-2 px-2 text-right font-mono text-ink-secondary tabular-nums">
                     {formatCredits(baselineRecord.manualCredits)}
                   </td>
-                  <td className="py-2.5 px-2 text-right font-mono tabular-nums text-ink">
+                  <td className="py-2 px-2 text-right font-mono tabular-nums text-ink">
                     {formatScore(baselineSummary?.cumulativeCgpa, precision)}
                   </td>
-                  <td className="py-2.5 pl-2 pr-4 text-right">
+                  <td className="py-2 pl-2 pr-4 text-right">
                     <Button variant="ghost" size="sm" onClick={() => setQuickOpen(true)}>
                       <Edit3 className="h-3.5 w-3.5" />
                       Edit
@@ -285,25 +293,25 @@ export function CgpaCalculatorPage() {
                   : null;
 
                 return (
-                  <tr key={semNum} className="hover:bg-subtle/40 transition-colors">
-                    <td className="py-2.5 pl-4 pr-2 font-medium text-ink">
+                  <tr key={semNum} className="hover:bg-subtle/35 transition-colors">
+                    <td className="py-2 pl-4 pr-2 font-medium text-ink">
                       <div>{record?.label ?? `Semester ${semNum}`}</div>
                       {record?.academicTerm && (
-                        <div className="text-xs font-normal text-ink-muted">
+                        <div className="text-[11px] font-normal text-ink-muted">
                           {record.academicTerm}
                         </div>
                       )}
                     </td>
 
-                    <td className="py-2.5 px-2 text-xs text-ink-secondary">
+                    <td className="py-2 px-2">
                       {isDetailed ? (
-                        <span>
-                          Exact · {record.subjects.length} subjects
-                        </span>
+                        <Badge tone="positive">
+                          Exact · {record.subjects.length} subj.
+                        </Badge>
                       ) : summary?.isApproximate ? (
-                        <span className="text-warning">Approx. · Manual SGPA</span>
+                        <Badge tone="warning">Est. · Manual</Badge>
                       ) : (
-                        <span className="text-ink-muted">Not entered</span>
+                        <span className="text-xs text-ink-muted">Not entered</span>
                       )}
                     </td>
 

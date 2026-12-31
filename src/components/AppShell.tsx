@@ -28,18 +28,17 @@ import { cn } from '@/src/lib/utils';
 interface NavItem {
   id: RouteId;
   label: string;
-  shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard },
-  { id: 'sgpa', label: 'SGPA Calculator', shortLabel: 'SGPA', icon: Calculator },
-  { id: 'cgpa', label: 'CGPA Calculator', shortLabel: 'CGPA', icon: Sigma },
-  { id: 'target', label: 'Target Simulator', shortLabel: 'Target', icon: Target },
-  { id: 'what-if', label: 'What-if Analysis', shortLabel: 'What-if', icon: GitCompareArrows },
-  { id: 'records', label: 'Academic Records', shortLabel: 'Records', icon: Archive },
-  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
+  { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+  { id: 'sgpa', label: 'SGPA Calculator', icon: Calculator },
+  { id: 'cgpa', label: 'CGPA Calculator', icon: Sigma },
+  { id: 'target', label: 'Target Simulator', icon: Target },
+  { id: 'what-if', label: 'What-if Analysis', icon: GitCompareArrows },
+  { id: 'records', label: 'Academic Records', icon: Archive },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -99,8 +98,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex bg-canvas text-ink">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-line bg-surface">
-        <div className="h-14 flex items-center justify-between px-5 border-b border-line">
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-[228px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-line bg-surface">
+        <div className="h-12 flex items-center justify-between px-4 border-b border-line">
           <button
             type="button"
             onClick={() => handleNavClick('dashboard')}
@@ -108,10 +107,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <BrandMark />
           </button>
-          <span className="font-mono text-[10px] text-ink-muted">v{APP_VERSION}</span>
+          <span className="font-mono text-[10px] text-ink-muted tabular-nums">
+            v{APP_VERSION}
+          </span>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Main navigation">
+        <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeRoute === item.id;
@@ -122,25 +123,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => handleNavClick(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'w-full flex items-center gap-3 px-3 py-2 text-[13.5px] font-medium rounded-md transition-colors duration-150 cursor-pointer whitespace-nowrap',
+                  'w-full flex items-center gap-2.5 px-2.5 py-1.5 text-[13px] font-medium rounded-md border transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                   active
-                    ? 'bg-accent-soft text-accent'
-                    : 'text-ink-secondary hover:text-ink hover:bg-subtle'
+                    ? 'bg-accent-soft text-accent border-accent/20'
+                    : 'text-ink-secondary border-transparent hover:text-ink hover:bg-subtle'
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-accent' : 'text-ink-muted')} />
                 <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="p-3 border-t border-line space-y-2">
-          <div className="flex items-center gap-1">
+        <div className="p-2.5 border-t border-line space-y-2">
+          <div className="grid grid-cols-2 gap-1">
             <button
               type="button"
               onClick={() => setAboutOpen(true)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-7 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
             >
               <Info className="h-3.5 w-3.5" />
               About
@@ -148,20 +149,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleShare}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-7 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
             >
               <Share2 className="h-3.5 w-3.5" />
               Share
             </button>
           </div>
-          <div className="flex items-center justify-between gap-2 px-1 text-xs text-ink-muted">
-            <span>{isDemoMode ? 'Demo isolated' : 'Stored locally'}</span>
+
+          <div className="flex items-center justify-between gap-2 px-1.5 pt-1 border-t border-line/70">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted">
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full shrink-0',
+                  isDemoMode ? 'bg-accent' : 'bg-positive'
+                )}
+                aria-hidden="true"
+              />
+              {isDemoMode ? 'Demo isolated' : 'Stored locally'}
+            </span>
             <button
               type="button"
               onClick={toggleQuickTheme}
               aria-label={`Switch to ${isDarkActive ? 'light' : 'dark'} theme`}
               title={`Switch to ${isDarkActive ? 'light' : 'dark'} theme`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-canvas text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-elevated text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
             >
               {isDarkActive ? (
                 <Sun className="h-3.5 w-3.5" />
@@ -182,11 +193,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Navigation menu"
         >
           <div
-            className="fixed inset-0 bg-black/45"
+            className="fixed inset-0 bg-black/50"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-68 max-w-[84vw] h-full bg-surface border-r border-line flex flex-col">
-            <div className="h-14 flex items-center justify-between px-4 border-b border-line">
+          <div className="relative z-10 w-[264px] max-w-[84vw] h-full bg-surface border-r border-line flex flex-col">
+            <div className="h-12 flex items-center justify-between px-4 border-b border-line">
               <div className="flex items-center gap-2">
                 <BrandMark />
                 <span className="font-mono text-[10px] text-ink-muted">v{APP_VERSION}</span>
@@ -195,12 +206,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-secondary hover:bg-subtle cursor-pointer"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary hover:bg-subtle cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto" aria-label="Mobile navigation">
+            <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto" aria-label="Mobile navigation">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeRoute === item.id;
@@ -211,27 +222,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => handleNavClick(item.id)}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-md cursor-pointer',
+                      'w-full flex items-center gap-2.5 px-3 py-2 text-[13.5px] font-medium rounded-md border cursor-pointer',
                       active
-                        ? 'bg-accent-soft text-accent'
-                        : 'text-ink-secondary hover:text-ink hover:bg-subtle'
+                        ? 'bg-accent-soft text-accent border-accent/20'
+                        : 'text-ink-secondary border-transparent hover:text-ink hover:bg-subtle'
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-accent' : 'text-ink-muted')} />
                     <span>{item.label}</span>
                   </button>
                 );
               })}
             </nav>
             <div className="p-3 border-t border-line space-y-2">
-              <div className="flex items-center gap-1">
+              <div className="grid grid-cols-2 gap-1">
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setAboutOpen(true);
                   }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle cursor-pointer"
                 >
                   <Info className="h-3.5 w-3.5" />
                   About
@@ -242,19 +253,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setMobileMenuOpen(false);
                     handleShare();
                   }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle cursor-pointer"
                 >
                   <Share2 className="h-3.5 w-3.5" />
                   Share
                 </button>
               </div>
-              <div className="flex items-center justify-between px-1 text-xs text-ink-muted">
-                <span>{isDemoMode ? 'Demo Mode (isolated)' : 'Local-only storage'}</span>
+              <div className="flex items-center justify-between px-1 pt-1 border-t border-line/70 text-[11px] text-ink-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className={cn(
+                      'h-1.5 w-1.5 rounded-full',
+                      isDemoMode ? 'bg-accent' : 'bg-positive'
+                    )}
+                    aria-hidden="true"
+                  />
+                  {isDemoMode ? 'Demo isolated' : 'Stored locally'}
+                </span>
                 <button
                   type="button"
                   onClick={toggleQuickTheme}
                   aria-label={`Switch to ${isDarkActive ? 'light' : 'dark'} theme`}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-canvas text-ink-secondary hover:text-ink cursor-pointer"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-elevated text-ink-secondary hover:text-ink cursor-pointer"
                 >
                   {isDarkActive ? (
                     <Sun className="h-3.5 w-3.5" />
@@ -271,21 +291,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Compact Mobile Top Bar */}
-        <header className="no-print lg:hidden sticky top-0 z-30 h-14 flex items-center justify-between gap-2 px-3 sm:px-4 border-b border-line bg-surface">
+        <header className="no-print lg:hidden sticky top-0 z-30 h-12 flex items-center justify-between gap-2 px-3 border-b border-line bg-surface">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-subtle cursor-pointer"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-subtle cursor-pointer"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="text-sm font-semibold text-ink truncate">
+            <span className="text-[13.5px] font-semibold text-ink truncate">
               {currentItem.label}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={toggleQuickTheme}
@@ -298,27 +318,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => handleNavClick('dashboard')}
               aria-label="GradeLab Home"
-              className="shrink-0 cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md shrink-0 cursor-pointer"
             >
               <BrandMark compact />
             </button>
           </div>
         </header>
 
-        {/* Compact Demo Mode Indicator Bar */}
+        {/* Refined Demo Mode Banner */}
         {isDemoMode && (
           <div
             role="status"
             aria-label="Demo mode indicator"
-            className="no-print border-b border-accent/25 bg-accent-soft px-4 sm:px-6 lg:px-8 py-2"
+            className="no-print border-b border-accent/20 bg-accent-soft px-3 sm:px-6 lg:px-8 py-1.5"
           >
-            <div className="max-w-[1160px] mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
+            <div className="max-w-[1220px] mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px]">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="inline-flex items-center rounded-sm bg-accent px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-ink shrink-0">
-                  Demo Mode
+                <span className="inline-flex items-center gap-1 rounded-sm bg-accent px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-ink shrink-0">
+                  Demo
                 </span>
                 <span className="text-ink-secondary truncate sm:whitespace-normal">
-                  Fictional B.Tech student · edits stay isolated from your real records.
+                  Fictional B.Tech student · isolated from real records
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
@@ -328,7 +348,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => openWalkthrough(0)}
                     className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink cursor-pointer whitespace-nowrap"
                   >
-                    <Compass className="h-3.5 w-3.5" />
+                    <Compass className="h-3 w-3" />
                     Guide
                   </button>
                 )}
@@ -337,23 +357,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={resetDemoMode}
                   className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink cursor-pointer whitespace-nowrap"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Demo
+                  <RotateCcw className="h-3 w-3" />
+                  Reset
                 </button>
                 <button
                   type="button"
                   onClick={() => exitDemoMode('dashboard')}
                   className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink cursor-pointer whitespace-nowrap"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Exit Demo
+                  <LogOut className="h-3 w-3" />
+                  Exit
                 </button>
                 <button
                   type="button"
                   onClick={() => exitDemoMode('sgpa')}
                   className="font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  Start My Own Records
+                  Start My Records
                 </button>
               </div>
             </div>
@@ -362,13 +382,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Storage Recovery Warning */}
         {storageWarning && (
-          <div className="no-print px-4 sm:px-6 lg:px-8 pt-4">
-            <div className="max-w-[1160px] mx-auto flex items-start justify-between gap-4 rounded-md border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-ink">
+          <div className="no-print px-3 sm:px-6 lg:px-8 pt-3">
+            <div className="max-w-[1220px] mx-auto flex items-start justify-between gap-4 rounded-md border border-warning/30 bg-warning-soft px-3.5 py-2 text-xs text-ink">
               <span>{storageWarning}</span>
               <button
                 type="button"
                 onClick={dismissStorageWarning}
-                className="text-xs font-medium text-warning hover:underline whitespace-nowrap cursor-pointer"
+                className="font-medium text-warning hover:underline whitespace-nowrap cursor-pointer"
               >
                 Dismiss
               </button>
@@ -377,15 +397,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Viewport Content */}
-        <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <main className="flex-1 w-full max-w-[1220px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 lg:py-6">
           {children}
         </main>
 
         {/* Quiet Footer */}
-        <footer className="no-print mt-auto border-t border-line px-4 sm:px-6 lg:px-8 py-4">
-          <div className="max-w-[1160px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-ink-muted">
+        <footer className="no-print mt-auto border-t border-line px-3 sm:px-6 lg:px-8 py-3">
+          <div className="max-w-[1220px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11.5px] text-ink-muted">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>GradeLab v{APP_VERSION} — Academic Performance Planner</span>
+              <span>GradeLab v{APP_VERSION}</span>
               <button
                 type="button"
                 onClick={() => setAboutOpen(true)}
@@ -401,12 +421,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 Share
               </button>
             </div>
-            <span>Local-only storage. Export backups regularly.</span>
+            <span>Local-only storage · Export backups regularly</span>
           </div>
         </footer>
       </div>
 
-      {/* Optional Dismissible Walkthrough */}
+      {/* Dismissible Walkthrough Popover */}
       <DemoWalkthrough />
 
       {/* About & Privacy Modal */}
@@ -416,8 +436,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {toasts.length > 0 && (
         <div
           className={cn(
-            'no-print fixed z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)]',
-            isDemoMode && walkthroughOpen ? 'top-16 right-4' : 'bottom-4 right-4'
+            'no-print fixed z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm w-[calc(100vw-1.5rem)]',
+            isDemoMode && walkthroughOpen ? 'top-14 right-3 sm:right-5' : 'bottom-4 right-3 sm:right-5'
           )}
           aria-live="polite"
         >
@@ -425,12 +445,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div
               key={toast.id}
               className={cn(
-                'flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm shadow-lg',
+                'flex items-center justify-between gap-3 rounded-md border px-3.5 py-2 text-xs shadow-lg bg-surface text-ink',
                 toast.tone === 'positive'
-                  ? 'border-positive/30 bg-surface text-ink'
+                  ? 'border-positive/35'
                   : toast.tone === 'danger'
-                  ? 'border-danger/30 bg-surface text-ink'
-                  : 'border-line bg-surface text-ink'
+                  ? 'border-danger/35'
+                  : 'border-line-strong'
               )}
             >
               <span className="leading-snug">{toast.text}</span>
@@ -442,7 +462,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       toast.onAction?.();
                       dismissToast(toast.id);
                     }}
-                    className="text-xs font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
+                    className="font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
                   >
                     {toast.actionLabel}
                   </button>

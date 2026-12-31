@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Compass, X } from 'lucide-react';
 import { Button } from '@/src/components/ui/button';
+import { Badge } from '@/src/components/ui/controls';
 import { useGradeLab } from '@/src/context/GradeLabContext';
 import { WALKTHROUGH_STEPS } from '@/src/lib/constants';
 
@@ -25,23 +26,23 @@ export function DemoWalkthrough() {
   return (
     <aside
       aria-label="Interactive demo walkthrough"
-      className="no-print fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-40 sm:w-[360px] rounded-lg border border-line-strong bg-surface shadow-xl"
+      className="no-print fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 z-40 sm:w-[344px] rounded-lg border border-line-strong bg-surface shadow-[0_12px_32px_rgba(0,0,0,0.22)]"
     >
-      <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-2 border-b border-line">
+      <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-2.5 border-b border-line">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-accent">
-            <Compass className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              Guided Tour · Step {clampedIndex + 1} of {total}
-            </span>
+          <div className="flex items-center gap-2">
+            <Badge tone="accent">
+              <Compass className="h-3 w-3 shrink-0" />
+              {clampedIndex + 1} / {total}
+            </Badge>
+            <h2 className="text-[13.5px] font-semibold text-ink truncate">{step.title}</h2>
           </div>
-          <h2 className="mt-0.5 text-sm font-semibold text-ink">{step.title}</h2>
         </div>
         <button
           type="button"
           onClick={closeWalkthrough}
           aria-label="Dismiss guided tour"
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-subtle cursor-pointer"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-subtle cursor-pointer"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -51,12 +52,11 @@ export function DemoWalkthrough() {
         <p className="text-xs text-ink-secondary leading-relaxed">
           {step.description}
         </p>
-        <p className="rounded-md bg-subtle px-2.5 py-2 text-[11.5px] text-ink-secondary leading-snug">
+        <p className="rounded-md border border-line bg-elevated px-2.5 py-2 text-[11.5px] text-ink-secondary leading-snug">
           <strong className="font-medium text-ink">Tip:</strong> {step.tip}
         </p>
 
-        {/* Progress dots */}
-        <div className="flex items-center justify-center gap-1.5 pt-1" role="tablist" aria-label="Tour steps">
+        <div className="flex items-center justify-center gap-1.5 pt-0.5" role="tablist" aria-label="Tour steps">
           {WALKTHROUGH_STEPS.map((s, idx) => (
             <button
               key={s.id}
@@ -75,7 +75,7 @@ export function DemoWalkthrough() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-t border-line bg-canvas/60 rounded-b-lg">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-line bg-elevated/60 rounded-b-lg">
         <Button
           variant="ghost"
           size="sm"
@@ -85,22 +85,18 @@ export function DemoWalkthrough() {
           <ChevronLeft className="h-3.5 w-3.5" />
           Back
         </Button>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {!isLast && (
-            <button
-              type="button"
-              onClick={closeWalkthrough}
-              className="text-xs text-ink-muted hover:text-ink px-2 py-1 cursor-pointer"
-            >
+            <Button variant="ghost" size="sm" onClick={closeWalkthrough}>
               Skip
-            </button>
+            </Button>
           )}
           <Button
             variant="primary"
             size="sm"
             onClick={isLast ? closeWalkthrough : nextWalkthroughStep}
           >
-            {isLast ? 'Finish tour' : 'Next'}
+            {isLast ? 'Finish' : 'Next'}
             {!isLast && <ChevronRight className="h-3.5 w-3.5" />}
           </Button>
         </div>

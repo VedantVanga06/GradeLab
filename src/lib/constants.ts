@@ -10,7 +10,7 @@ import {
   SemesterRecord,
 } from './types';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 export const PUBLIC_URL = 'https://grade-lab-three.vercel.app';
 export const GITHUB_URL = 'https://github.com/VedantVanga06/GradeLab';
 

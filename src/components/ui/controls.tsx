@@ -10,7 +10,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         ref={ref}
         type={type}
         className={cn(
-          'h-9 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50',
+          'h-8 w-full rounded-md border border-line bg-elevated px-2.5 text-[13px] text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-line-strong focus:border-accent focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-55',
           className
         )}
         {...props}
@@ -28,7 +28,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       <select
         ref={ref}
         className={cn(
-          'h-9 w-full rounded-md border border-line bg-surface px-2.5 pr-7 text-sm text-ink transition-colors duration-150 hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+          'gradelab-select h-8 w-full rounded-md border border-line bg-elevated pl-2.5 text-[13px] text-ink transition-colors duration-150 hover:border-line-strong focus:border-accent focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer',
           className
         )}
         {...props}
@@ -70,5 +70,32 @@ export function Switch({ checked, onCheckedChange, id, label, disabled }: Switch
         )}
       />
     </button>
+  );
+}
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  tone?: 'neutral' | 'accent' | 'positive' | 'warning' | 'danger';
+}
+
+const badgeToneClasses: Record<NonNullable<BadgeProps['tone']>, string> = {
+  neutral: 'bg-subtle text-ink-secondary border-line',
+  accent: 'bg-accent-soft text-accent border-accent/25',
+  positive: 'bg-positive-soft text-positive border-positive/25',
+  warning: 'bg-warning-soft text-warning border-warning/25',
+  danger: 'bg-danger-soft text-danger border-danger/25',
+};
+
+export function Badge({ tone = 'neutral', className, children, ...props }: BadgeProps) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-tight whitespace-nowrap',
+        badgeToneClasses[tone],
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </span>
   );
 }

@@ -35,11 +35,12 @@ export function DashboardPerformanceChart({
 }: DashboardPerformanceChartProps) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={data} margin={{ top: 8, right: 16, left: -12, bottom: 4 }}>
+      <LineChart data={data} margin={{ top: 10, right: 16, left: -6, bottom: 6 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-line)" vertical={false} />
         <XAxis
           dataKey="name"
           tick={{ fontSize: 12, fill: 'var(--text-muted)' }}
+          tickMargin={6}
           axisLine={{ stroke: 'var(--border-line)' }}
           tickLine={false}
         />

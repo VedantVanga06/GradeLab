@@ -11,7 +11,7 @@ import {
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { Button } from '@/src/components/ui/button';
 import { Dialog } from '@/src/components/ui/dialog';
-import { Input } from '@/src/components/ui/controls';
+import { Badge, Input } from '@/src/components/ui/controls';
 import { useGradeLab } from '@/src/context/GradeLabContext';
 import {
   calculateSgpa,
@@ -118,9 +118,8 @@ export function RecordsPage() {
     if (importPreview?.valid && importPreview.data) {
       replaceAllState(importPreview.data);
       pushToast({
-        text: `Imported ${importPreview.data.semesters.length} semester record${
-          importPreview.data.semesters.length === 1 ? '' : 's'
-        }.`,
+        text: `Imported ${importPreview.data.semesters.length} semester record${importPreview.data.semesters.length === 1 ? '' : 's'
+          }.`,
         tone: 'positive',
       });
     }
@@ -133,7 +132,7 @@ export function RecordsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Print-Only Formal Summary Header */}
       <div className="print-only border-b border-line pb-4 mb-6">
         <p className="text-xl font-bold text-ink">
@@ -148,14 +147,14 @@ export function RecordsPage() {
       </div>
 
       {/* Screen Header */}
-      <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-5">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3.5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">
             Academic Records
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
+          <p className="mt-0.5 text-xs text-ink-muted">
             {sortedSemesters.length} saved semester{sortedSemesters.length === 1 ? '' : 's'} · Cumulative CGPA{' '}
-            <span className="font-mono font-medium text-ink tabular-nums">
+            <span className="font-mono font-semibold text-ink tabular-nums">
               {formatScore(cgpaSummary.cgpa, precision)}
             </span>
           </p>
@@ -198,21 +197,23 @@ export function RecordsPage() {
         </div>
       </div>
 
-      {/* Search Bar */}
-      {sortedSemesters.length > 0 && (
-        <div className="no-print max-w-sm">
-          <Input
-            aria-label="Filter semesters or subjects"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter by semester, subject name, or code..."
-          />
-        </div>
-      )}
-
-      {/* Records List */}
-      <div className="no-print rounded-md border border-line bg-subtle/60 px-4 py-2.5 text-xs text-ink-secondary">
-        Records are stored only in this browser and may be cleared if you erase browser data. Export a JSON backup regularly to keep a safe copy.
+      {/* Filter + Privacy Bar */}
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {sortedSemesters.length > 0 ? (
+          <div className="w-full sm:max-w-xs">
+            <Input
+              aria-label="Filter semesters or subjects"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter semester, subject, or code..."
+            />
+          </div>
+        ) : (
+          <div />
+        )}
+        <p className="text-[11.5px] text-ink-muted">
+          Stored only in this browser · Export JSON backups regularly.
+        </p>
       </div>
 
       {sortedSemesters.length === 0 ? (
@@ -239,7 +240,7 @@ export function RecordsPage() {
           No records match “{searchQuery}”.
         </section>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredSemesters.map((sem) => {
             const summary = cgpaSummary.semesterSummaries.find(
               (s) => s.semesterId === sem.id
@@ -251,14 +252,14 @@ export function RecordsPage() {
             return (
               <section
                 key={sem.id}
-                className="print-avoid-break rounded-lg border border-line bg-surface overflow-hidden"
+                className="print-avoid-break surface-card overflow-hidden"
               >
-                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 hover:bg-subtle/40 transition-colors">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 hover:bg-subtle/35 transition-colors">
                   <button
                     type="button"
                     onClick={() => toggleExpand(sem.id)}
                     aria-expanded={isExpanded}
-                    className="flex items-center gap-3 text-left flex-1 min-w-[200px] cursor-pointer"
+                    className="flex items-center gap-2.5 text-left flex-1 min-w-[200px] cursor-pointer"
                   >
                     <span className="no-print text-ink-muted">
                       {isExpanded ? (
@@ -267,19 +268,23 @@ export function RecordsPage() {
                         <ChevronRight className="h-4 w-4" />
                       )}
                     </span>
-                    <div>
-                      <div className="font-semibold text-sm text-ink">{sem.label}</div>
-                      <div className="text-xs text-ink-muted mt-0.5">
-                        {sem.academicTerm ? `${sem.academicTerm} · ` : ''}
-                        {sem.isCumulativeBaseline
-                          ? 'Cumulative baseline · Est.'
-                          : isDetailed
-                          ? `${sem.subjects.length} subject${sem.subjects.length === 1 ? '' : 's'} · Exact`
-                          : 'Manual SGPA · Est.'}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[13.5px] text-ink">{sem.label}</span>
+                        {sem.isCumulativeBaseline ? (
+                          <Badge tone="warning">Baseline · Est.</Badge>
+                        ) : isDetailed ? (
+                          <Badge tone="positive">Exact · {sem.subjects.length} subj.</Badge>
+                        ) : (
+                          <Badge tone="warning">Manual · Est.</Badge>
+                        )}
                         {summary?.skippedDuplicate && (
-                          <span className="text-warning"> · Duplicate skipped from CGPA</span>
+                          <Badge tone="danger">Duplicate skipped</Badge>
                         )}
                       </div>
+                      {sem.academicTerm && (
+                        <div className="text-[11px] text-ink-muted mt-0.5">{sem.academicTerm}</div>
+                      )}
                     </div>
                   </button>
 

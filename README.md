@@ -4,7 +4,7 @@
 
 - **Live App:** https://grade-lab-three.vercel.app
 - **Repository:** https://github.com/VedantVanga06/GradeLab
-- **Version:** `1.1.0`
+- **Version:** `1.2.0`
 
 ## Key Features
 

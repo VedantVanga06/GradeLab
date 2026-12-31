@@ -78,17 +78,17 @@ export function SettingsPage() {
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="border-b border-line pb-5">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Settings</h1>
-        <p className="mt-1 text-sm text-ink-secondary">
-          Configure your grading scale, academic policy rules, appearance, and display precision.
+    <div className="space-y-6">
+      {/* Compact Header */}
+      <div className="border-b border-line pb-3.5">
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">Settings</h1>
+        <p className="mt-0.5 text-xs text-ink-muted">
+          Configure grading scale, academic policy rules, appearance, and display precision.
         </p>
       </div>
 
       {/* Appearance & Display */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 border-b border-line pb-8">
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-5 border-b border-line pb-6">
         <div className="md:col-span-4">
           <h2 className="text-sm font-semibold text-ink">Appearance & precision</h2>
           <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
@@ -185,7 +185,7 @@ export function SettingsPage() {
       </section>
 
       {/* University Policy Rules */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 border-b border-line pb-8">
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-5 border-b border-line pb-6">
         <div className="md:col-span-4">
           <h2 className="text-sm font-semibold text-ink">Grading policy rules</h2>
           <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
@@ -315,7 +315,7 @@ export function SettingsPage() {
       </section>
 
       {/* Customizable Grade Scale Table */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 border-b border-line pb-8">
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-5 border-b border-line pb-6">
         <div className="md:col-span-4">
           <h2 className="text-sm font-semibold text-ink">Grade scale mapping</h2>
           <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
@@ -411,7 +411,7 @@ export function SettingsPage() {
       </section>
 
       {/* About GradeLab & Privacy */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 border-b border-line pb-8">
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-5 border-b border-line pb-6">
         <div className="md:col-span-4">
           <h2 className="text-sm font-semibold text-ink">About GradeLab</h2>
           <p className="mt-1 text-xs text-ink-secondary leading-relaxed">

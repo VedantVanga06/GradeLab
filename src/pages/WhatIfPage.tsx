@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { Button } from '@/src/components/ui/button';
-import { Select } from '@/src/components/ui/controls';
+import { Badge, Select } from '@/src/components/ui/controls';
 import { useGradeLab } from '@/src/context/GradeLabContext';
 import {
   calculateWhatIf,
@@ -135,12 +135,12 @@ export function WhatIfPage() {
     },
     ...(selectedSemester
       ? [
-          {
-            metric: 'Cumulative CGPA',
-            Current: analysis.currentCgpa !== null ? Number(analysis.currentCgpa.toFixed(4)) : 0,
-            Simulated: analysis.simulatedCgpa !== null ? Number(analysis.simulatedCgpa.toFixed(4)) : 0,
-          },
-        ]
+        {
+          metric: 'Cumulative CGPA',
+          Current: analysis.currentCgpa !== null ? Number(analysis.currentCgpa.toFixed(4)) : 0,
+          Simulated: analysis.simulatedCgpa !== null ? Number(analysis.simulatedCgpa.toFixed(4)) : 0,
+        },
+      ]
       : []),
   ];
 
@@ -149,20 +149,20 @@ export function WhatIfPage() {
   );
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-5">
+    <div className="space-y-4">
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3.5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">
             What-if Grade Analysis
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Sandbox mode — actual records are never modified unless you explicitly apply changes.
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Sandbox mode — actual records are never modified until you explicitly apply changes.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="min-w-[220px]">
+          <div className="min-w-[224px]">
             <Select
               aria-label="Select semester to analyze"
               value={selectedId}
@@ -215,52 +215,52 @@ export function WhatIfPage() {
       ) : (
         <>
           {/* Current vs Simulated Strip */}
-          <section className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
-            <div className="md:col-span-7 grid grid-cols-2 border border-line rounded-lg bg-surface divide-x divide-line overflow-hidden">
-              <div className="p-4 sm:p-5">
-                <div className="text-xs font-medium text-ink-muted">
+          <section className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+            <div className="md:col-span-7 surface-card grid grid-cols-2 divide-x divide-line overflow-hidden">
+              <div className="px-4 py-3.5 sm:px-5 sm:py-4">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                   {selectedSemester ? `${selectedSemester.label} SGPA` : 'Draft SGPA'}
                 </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                  <span className="font-mono text-lg sm:text-xl text-ink-muted tabular-nums">
+                <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+                  <span className="font-mono text-lg text-ink-muted tabular-nums">
                     {formatScore(analysis.currentSgpa.sgpa, precision)}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
-                  <span className="font-mono text-2xl sm:text-3xl font-semibold text-ink tabular-nums">
+                  <span className="font-mono text-[26px] leading-none font-semibold text-ink tabular-nums">
                     {formatScore(analysis.simulatedSgpa.sgpa, precision)}
                   </span>
                 </div>
                 <div className="mt-1.5 font-mono text-xs tabular-nums">
                   {analysis.sgpaDelta !== null && Math.abs(analysis.sgpaDelta) > 1e-9 ? (
-                    <span className={analysis.sgpaDelta > 0 ? 'text-positive' : 'text-danger'}>
-                      {formatDelta(analysis.sgpaDelta, precision)} change
-                    </span>
+                    <Badge tone={analysis.sgpaDelta > 0 ? 'positive' : 'danger'}>
+                      {formatDelta(analysis.sgpaDelta, precision)}
+                    </Badge>
                   ) : (
                     <span className="text-ink-muted">No change</span>
                   )}
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5">
-                <div className="text-xs font-medium text-ink-muted">
+              <div className="px-4 py-3.5 sm:px-5 sm:py-4">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                   Cumulative CGPA{analysis.hasApproximateHistory ? ' (est.)' : ''}
                 </div>
                 {selectedSemester ? (
                   <>
-                    <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                      <span className="font-mono text-lg sm:text-xl text-ink-muted tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+                      <span className="font-mono text-lg text-ink-muted tabular-nums">
                         {formatScore(analysis.currentCgpa, precision)}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
-                      <span className="font-mono text-2xl sm:text-3xl font-semibold text-ink tabular-nums">
+                      <span className="font-mono text-[26px] leading-none font-semibold text-ink tabular-nums">
                         {formatScore(analysis.simulatedCgpa, precision)}
                       </span>
                     </div>
                     <div className="mt-1.5 font-mono text-xs tabular-nums">
                       {analysis.cgpaDelta !== null && Math.abs(analysis.cgpaDelta) > 1e-9 ? (
-                        <span className={analysis.cgpaDelta > 0 ? 'text-positive' : 'text-danger'}>
-                          {formatDelta(analysis.cgpaDelta, precision)} change
-                        </span>
+                        <Badge tone={analysis.cgpaDelta > 0 ? 'positive' : 'danger'}>
+                          {formatDelta(analysis.cgpaDelta, Math.max(precision, 3))}
+                        </Badge>
                       ) : (
                         <span className="text-ink-muted">No change</span>
                       )}
@@ -275,10 +275,10 @@ export function WhatIfPage() {
             </div>
 
             {/* Highest-Impact Highlight */}
-            <div className="md:col-span-5 rounded-lg border border-line bg-surface p-4 sm:p-5 flex flex-col justify-center">
-              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+            <div className="md:col-span-5 surface-card px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col justify-center">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent">
                 <TrendingUp className="h-3.5 w-3.5" />
-                Highest credit-weighted leverage
+                Highest leverage
               </div>
               {highestLeverage ? (
                 <>
@@ -317,27 +317,27 @@ export function WhatIfPage() {
           </section>
 
           {/* Subject Comparison Table */}
-          <section className="rounded-lg border border-line bg-surface overflow-hidden">
-            <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-ink">
+          <section className="surface-card overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-line flex items-center justify-between gap-2">
+              <h2 className="text-[13px] font-semibold text-ink">
                 Subject grade simulation
               </h2>
-              <span className="text-xs text-ink-muted tabular-nums">
+              <Badge tone={modifiedCount > 0 ? 'accent' : 'neutral'}>
                 {modifiedCount} modified
-              </span>
+              </Badge>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
+              <table className="w-full min-w-[760px] text-[13px]">
                 <thead>
-                  <tr className="border-b border-line bg-subtle/60 text-left text-xs font-medium text-ink-muted">
-                    <th className="py-2.5 pl-4 pr-2 w-[26%]">Subject</th>
-                    <th className="py-2.5 px-2 w-[12%] text-right">Weight</th>
-                    <th className="py-2.5 px-2 w-[11%] text-center">Current</th>
-                    <th className="py-2.5 px-2 w-[17%]">Hypothetical</th>
-                    <th className="py-2.5 px-2 w-[11%] text-right">SGPA Δ</th>
-                    <th className="py-2.5 px-2 w-[11%] text-right">CGPA Δ</th>
-                    <th className="py-2.5 pl-2 pr-4 w-[12%] text-right">Max gain</th>
+                  <tr className="border-b border-line bg-subtle/50 text-left text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                    <th className="py-2 pl-4 pr-2 w-[28%]">Subject</th>
+                    <th className="py-2 px-2 w-[11%] text-right">Weight</th>
+                    <th className="py-2 px-2 w-[11%] text-center">Current</th>
+                    <th className="py-2 px-2 w-[17%]">Hypothetical</th>
+                    <th className="py-2 px-2 w-[11%] text-right">SGPA Δ</th>
+                    <th className="py-2 px-2 w-[11%] text-right">CGPA Δ</th>
+                    <th className="py-2 pl-2 pr-4 w-[11%] text-right">Max gain</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -348,26 +348,20 @@ export function WhatIfPage() {
                       simSub?.gradeMode === 'letter'
                         ? simSub.letterGrade ?? ''
                         : policy.scale.find((g) => g.points === row.simulatedPoint)?.letter ??
-                          policy.scale[0]?.letter ??
-                          '';
+                        policy.scale[0]?.letter ??
+                        '';
 
                     return (
                       <tr
                         key={row.subjectId}
-                        className={row.isModified ? 'bg-accent-soft/45' : isTop ? 'bg-subtle/40' : ''}
+                        className={row.isModified ? 'bg-accent-soft/45' : isTop ? 'bg-elevated/70' : 'hover:bg-subtle/35 transition-colors'}
                       >
-                        <td className="py-2.5 pl-4 pr-2">
+                        <td className="py-2 pl-4 pr-2">
                           <div className="font-medium text-ink">{row.name}</div>
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted mt-0.5">
                             {row.code && <span className="font-mono">{row.code}</span>}
-                            {row.isHighCredit && (
-                              <span className="rounded-xs bg-subtle border border-line px-1 py-px text-ink-secondary">
-                                High credit
-                              </span>
-                            )}
-                            {isTop && (
-                              <span className="text-accent font-medium">Top leverage</span>
-                            )}
+                            {row.isHighCredit && <Badge tone="neutral">High credit</Badge>}
+                            {isTop && <Badge tone="accent">Top leverage</Badge>}
                           </div>
                         </td>
                         <td className="py-2.5 px-2 text-right font-mono text-xs tabular-nums text-ink-secondary">
@@ -430,8 +424,8 @@ export function WhatIfPage() {
           </section>
 
           {/* Before / After Comparison Chart */}
-          <section className="rounded-lg border border-line bg-surface p-5 sm:p-6">
-            <h2 className="text-sm font-semibold text-ink mb-4">
+          <section className="surface-card p-4 sm:p-5">
+            <h2 className="text-[13.5px] font-semibold text-ink mb-3">
               Current vs simulated comparison
             </h2>
             <div className="h-52 w-full min-w-0">

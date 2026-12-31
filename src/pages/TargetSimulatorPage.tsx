@@ -11,7 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Button } from '@/src/components/ui/button';
-import { Input } from '@/src/components/ui/controls';
+import { Badge, Input } from '@/src/components/ui/controls';
 import { useGradeLab } from '@/src/context/GradeLabContext';
 import {
   calculateTargetSimulation,
@@ -239,15 +239,15 @@ export function TargetSimulatorPage() {
   }, [chartData, targetCgpa]);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-5">
+    <div className="space-y-4">
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3.5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">
             Target CGPA Simulator
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Mathematical projections for upcoming semesters — clearly separated from actual records.
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Mathematical projections for upcoming terms — clearly separated from actual records.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={loadWorkedExample}>
@@ -256,9 +256,9 @@ export function TargetSimulatorPage() {
       </div>
 
       {/* Input Grid + Key Result */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Left: Baseline Inputs */}
-        <section className="lg:col-span-5 rounded-lg border border-line bg-surface p-5 sm:p-6 space-y-4">
+        <section className="lg:col-span-5 surface-card p-4 sm:p-5 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-ink">Baseline parameters</h2>
             {hasSavedRecords && (
@@ -266,9 +266,8 @@ export function TargetSimulatorPage() {
                 <button
                   type="button"
                   onClick={() => setUseSavedRecords(true)}
-                  className={`px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer ${
-                    useSavedRecords ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
-                  }`}
+                  className={`px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer ${useSavedRecords ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
+                    }`}
                 >
                   Saved
                 </button>
@@ -279,9 +278,8 @@ export function TargetSimulatorPage() {
                     setCustomCgpa(Number(cgpaSummary.cgpa!.toFixed(4)));
                     setCustomCredits(cgpaSummary.totalApplicableCredits);
                   }}
-                  className={`px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer ${
-                    !useSavedRecords ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
-                  }`}
+                  className={`px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer ${!useSavedRecords ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
+                    }`}
                 >
                   Custom
                 </button>
@@ -428,39 +426,49 @@ export function TargetSimulatorPage() {
         </section>
 
         {/* Right: Feasibility & Required SGPA */}
-        <section className="lg:col-span-7 rounded-lg border border-line bg-surface p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <section className="lg:col-span-7 surface-card p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-ink">Required performance</h2>
+              <h2 className="text-[13.5px] font-semibold text-ink">Required performance</h2>
               {sim.feasibility === 'impossible' && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-danger">
-                  <AlertCircle className="h-3.5 w-3.5" />
+                <Badge tone="danger">
+                  <AlertCircle className="h-3 w-3" />
                   Mathematically impossible
-                </span>
+                </Badge>
               )}
-              {sim.feasibility === 'achievable' && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-positive">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Achievable target
-                </span>
-              )}
+              {sim.feasibility === 'achievable' &&
+                sim.requiredAverageSgpa !== null &&
+                sim.requiredAverageSgpa >= maxGp * 0.9 && (
+                  <Badge tone="warning">
+                    <Sparkles className="h-3 w-3" />
+                    Achievable · demanding ({formatScore((sim.requiredAverageSgpa / maxGp) * 100, 0)}% of scale)
+                  </Badge>
+                )}
+              {sim.feasibility === 'achievable' &&
+                sim.requiredAverageSgpa !== null &&
+                sim.requiredAverageSgpa < maxGp * 0.9 && (
+                  <Badge tone="positive">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Achievable target
+                  </Badge>
+                )}
               {sim.feasibility === 'exact_maximum' && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warning">
-                  <Sparkles className="h-3.5 w-3.5" />
+                <Badge tone="warning">
+                  <Sparkles className="h-3 w-3" />
                   Requires perfect score
-                </span>
+                </Badge>
               )}
               {sim.feasibility === 'already_achieved' && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-positive">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                <Badge tone="positive">
+                  <CheckCircle2 className="h-3 w-3" />
                   Target already met
-                </span>
+                </Badge>
               )}
               {sim.feasibility === 'completed' && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
-                  <Info className="h-3.5 w-3.5" />
-                  Degree completed (0 remaining credits)
-                </span>
+                <Badge tone="neutral">
+                  <Info className="h-3 w-3" />
+                  Degree completed (0 remaining)
+                </Badge>
               )}
             </div>
 
@@ -474,9 +482,8 @@ export function TargetSimulatorPage() {
                   <div>
                     <div className="text-xs text-ink-muted">Req. avg. SGPA</div>
                     <div
-                      className={`mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${
-                        sim.feasibility === 'impossible' ? 'text-danger' : 'text-ink'
-                      }`}
+                      className={`mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${sim.feasibility === 'impossible' ? 'text-danger' : 'text-ink'
+                        }`}
                     >
                       {formatScore(sim.requiredAverageSgpa, precision)}
                     </div>
@@ -507,11 +514,10 @@ export function TargetSimulatorPage() {
                   <div>
                     <div className="text-xs text-ink-muted">vs. target</div>
                     <div
-                      className={`mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${
-                        sim.differenceFromTarget !== null && sim.differenceFromTarget >= -1e-9
-                          ? 'text-positive'
-                          : 'text-warning'
-                      }`}
+                      className={`mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${sim.differenceFromTarget !== null && sim.differenceFromTarget >= -1e-9
+                        ? 'text-positive'
+                        : 'text-warning'
+                        }`}
                     >
                       {formatDelta(sim.differenceFromTarget, precision)}
                     </div>
@@ -565,13 +571,13 @@ export function TargetSimulatorPage() {
 
       {/* Trajectory Chart (Actual vs Projected) */}
       {sim.isValid && chartData.length > 0 && (
-        <section className="rounded-lg border border-line bg-surface p-5 sm:p-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-5">
+        <section className="surface-card p-4 sm:p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
             <div>
-              <h2 className="text-base font-semibold text-ink">
+              <h2 className="text-[13.5px] font-semibold text-ink">
                 CGPA Trajectory: Actual vs Projected
               </h2>
-              <p className="text-xs text-ink-muted mt-0.5">
+              <p className="text-[11.5px] text-ink-muted mt-0.5">
                 Solid line represents recorded terms; dashed line represents simulated future terms.
               </p>
             </div>
@@ -653,9 +659,9 @@ export function TargetSimulatorPage() {
 
       {/* Individual Future Semester Adjustment Table */}
       {remainingSemesters.length > 0 && (
-        <section className="rounded-lg border border-line bg-surface overflow-hidden">
-          <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-ink">
+        <section className="surface-card overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-line flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[13px] font-semibold text-ink">
               Future semester projections
             </h2>
             <Button

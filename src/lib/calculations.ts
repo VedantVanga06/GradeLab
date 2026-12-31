@@ -45,15 +45,15 @@ export function formatCredits(value: number | null | undefined): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, '');
 }
 
-export function validateCredits(credits: number): { valid: boolean; error?: string } {
+export function validateCredits(credits: number, maxCredits = 60): { valid: boolean; error?: string } {
   if (typeof credits !== 'number' || !Number.isFinite(credits)) {
     return { valid: false, error: 'Credits must be a valid number.' };
   }
   if (credits < 0) {
     return { valid: false, error: 'Credits cannot be negative.' };
   }
-  if (credits > 60) {
-    return { valid: false, error: 'Credits value seems unusually high (max 60 per item).' };
+  if (credits > maxCredits) {
+    return { valid: false, error: `Credits value seems unusually high (max ${maxCredits}).` };
   }
   return { valid: true };
 }
@@ -345,6 +345,30 @@ export function calculateCgpa(
   const semesterSummaries: SemesterSummaryCalculation[] = [];
   const warnings: string[] = [];
   const approximateSemesterNumbers: number[] = [];
+  const duplicateSemesterNumbersSet = new Set<number>();
+
+  // Prevent double-counting duplicate semester numbers (e.g. from messy imports).
+  // Prefer detailed subject records over summary rows, then latest updatedAt.
+  const winnerBySemesterNumber = new Map<number, SemesterRecord>();
+  for (const sem of sorted) {
+    const existing = winnerBySemesterNumber.get(sem.semesterNumber);
+    if (!existing) {
+      winnerBySemesterNumber.set(sem.semesterNumber, sem);
+      continue;
+    }
+    duplicateSemesterNumbersSet.add(sem.semesterNumber);
+    const existingDetailed = existing.entryMode === 'detailed' && existing.subjects.length > 0;
+    const candidateDetailed = sem.entryMode === 'detailed' && sem.subjects.length > 0;
+    if (candidateDetailed && !existingDetailed) {
+      winnerBySemesterNumber.set(sem.semesterNumber, sem);
+    } else if (candidateDetailed === existingDetailed) {
+      const existingTime = Date.parse(existing.updatedAt || '') || 0;
+      const candidateTime = Date.parse(sem.updatedAt || '') || 0;
+      if (candidateTime >= existingTime) {
+        winnerBySemesterNumber.set(sem.semesterNumber, sem);
+      }
+    }
+  }
 
   let cumulativeWeightedPoints = 0;
   let cumulativeApplicableCredits = 0;
@@ -354,6 +378,7 @@ export function calculateCgpa(
   const creditTotals: number[] = [];
 
   for (const sem of sorted) {
+    const isWinner = winnerBySemesterNumber.get(sem.semesterNumber)?.id === sem.id;
     const semWarnings: string[] = [];
     let sgpa: number | null = null;
     let applicableCredits = 0;
@@ -375,7 +400,8 @@ export function calculateCgpa(
     } else if (sem.entryMode === 'summary') {
       const credits = sem.manualCredits ?? 0;
       const manualSgpa = sem.manualSgpa;
-      const creditCheck = validateCredits(credits);
+      const maxCredits = sem.isCumulativeBaseline ? 400 : 60;
+      const creditCheck = validateCredits(credits, maxCredits);
 
       if (!creditCheck.valid) {
         hasErrors = true;
@@ -396,9 +422,13 @@ export function calculateCgpa(
           earnedCredits = credits;
           weightedPoints = credits * manualSgpa;
           isApproximate = true;
-          approximateSemesterNumbers.push(sem.semesterNumber);
+          if (isWinner) {
+            approximateSemesterNumbers.push(sem.semesterNumber);
+          }
           semWarnings.push(
-            'Calculated from a manually entered SGPA; exact subject-level points may differ slightly due to rounding.'
+            sem.isCumulativeBaseline
+              ? 'Entered as a cumulative baseline estimate; exact subject-level records may differ slightly due to rounding.'
+              : 'Calculated from a manually entered SGPA; exact subject-level points may differ slightly due to rounding.'
           );
         }
       }
@@ -406,7 +436,11 @@ export function calculateCgpa(
       semWarnings.push('No subject records or manual SGPA entered.');
     }
 
-    if (applicableCredits > 0 && sgpa !== null && !hasErrors) {
+    if (!isWinner) {
+      semWarnings.push(
+        `Duplicate Semester ${sem.semesterNumber} skipped from cumulative CGPA to prevent double-counting.`
+      );
+    } else if (applicableCredits > 0 && sgpa !== null && !hasErrors) {
       cumulativeWeightedPoints += weightedPoints;
       cumulativeApplicableCredits += applicableCredits;
       cumulativeEarnedCredits += earnedCredits;
@@ -425,6 +459,8 @@ export function calculateCgpa(
       semesterNumber: sem.semesterNumber,
       label: sem.label || `Semester ${sem.semesterNumber}`,
       entryMode: hasDetailedSubjects ? 'detailed' : 'summary',
+      isCumulativeBaseline: sem.isCumulativeBaseline,
+      skippedDuplicate: !isWinner,
       sgpa,
       applicableCredits,
       earnedCredits,
@@ -437,6 +473,8 @@ export function calculateCgpa(
     });
   }
 
+  const duplicateSemesterNumbers = [...duplicateSemesterNumbersSet].sort((a, b) => a - b);
+
   const hasUnequalCredits =
     creditTotals.length > 1 &&
     creditTotals.some((c) => Math.abs(c - creditTotals[0]) > EPSILON);
@@ -448,10 +486,26 @@ export function calculateCgpa(
 
   const naiveAverageSgpa = includedSemesterCount > 0 ? sumOfSgpas / includedSemesterCount : null;
 
-  if (approximateSemesterNumbers.length > 0) {
+  if (duplicateSemesterNumbers.length > 0) {
     warnings.push(
-      `Approximate result: Semester ${approximateSemesterNumbers.join(', ')} use manually entered SGPAs rather than exact subject-level records.`
+      `Duplicate entries detected for Semester ${duplicateSemesterNumbers.join(', ')}. Only one record per semester is counted in cumulative CGPA to prevent double-counting.`
     );
+  }
+  if (approximateSemesterNumbers.length > 0) {
+    const baselineOnly =
+      approximateSemesterNumbers.length === 1 && approximateSemesterNumbers[0] === 0;
+    const labelList = approximateSemesterNumbers
+      .filter((n) => n > 0)
+      .join(', ');
+    if (baselineOnly) {
+      warnings.push(
+        'Estimated result: cumulative CGPA includes a manually entered prior baseline rather than subject-level records.'
+      );
+    } else if (labelList) {
+      warnings.push(
+        `Estimated result: Semester ${labelList}${approximateSemesterNumbers.includes(0) ? ' and prior baseline' : ''} use manually entered GPA values rather than exact subject-level records.`
+      );
+    }
   }
   if (hasUnequalCredits) {
     warnings.push(
@@ -468,6 +522,7 @@ export function calculateCgpa(
     includedSemesterCount,
     hasApproximateSemesters: approximateSemesterNumbers.length > 0,
     approximateSemesterNumbers,
+    duplicateSemesterNumbers,
     hasUnequalCredits,
     semesterSummaries,
     warnings,
@@ -490,9 +545,24 @@ export function calculateTargetSimulation(input: TargetSimulationInput): TargetS
   } = input;
 
   const emptyScenarios = {
-    realistic: { label: 'Realistic', averageSgpa: 0, finalCgpa: null },
-    optimistic: { label: 'Optimistic', averageSgpa: 0, finalCgpa: null },
-    maximum: { label: 'Maximum', averageSgpa: maxGradePoint > 0 ? maxGradePoint : 10, finalCgpa: null },
+    conservative: {
+      label: 'Conservative',
+      description: 'Assumes future terms match a lower steady pace below current CGPA.',
+      averageSgpa: 0,
+      finalCgpa: null,
+    },
+    balanced: {
+      label: 'Balanced',
+      description: 'Assumes future terms maintain your current cumulative CGPA pace.',
+      averageSgpa: 0,
+      finalCgpa: null,
+    },
+    ambitious: {
+      label: 'Ambitious',
+      description: 'Mathematical midpoint between your current pace and the maximum scale.',
+      averageSgpa: maxGradePoint > 0 ? maxGradePoint : 10,
+      finalCgpa: null,
+    },
   };
 
   const makeInvalid = (errorMessage: string): TargetSimulationResult => ({
@@ -506,6 +576,7 @@ export function calculateTargetSimulation(input: TargetSimulationInput): TargetS
     maxAchievableCgpa: null,
     minAchievableCgpa: null,
     shortfallFromTarget: null,
+    differenceFromTarget: null,
     plannedFinalCgpa: null,
     projectedSeries: [],
     scenarios: emptyScenarios,
@@ -523,6 +594,12 @@ export function calculateTargetSimulation(input: TargetSimulationInput): TargetS
   if (!Number.isFinite(targetCgpa) || targetCgpa < 0 || targetCgpa > maxGradePoint + EPSILON) {
     return makeInvalid(`Target CGPA must be between 0 and ${maxGradePoint}.`);
   }
+  if (
+    exactExistingWeightedPoints !== undefined &&
+    (!Number.isFinite(exactExistingWeightedPoints) || exactExistingWeightedPoints < 0)
+  ) {
+    return makeInvalid('Existing weighted grade points cannot be negative.');
+  }
 
   let remainingCredits = 0;
   for (const sem of remainingSemesters) {
@@ -537,14 +614,38 @@ export function calculateTargetSimulation(input: TargetSimulationInput): TargetS
     remainingCredits += sem.credits;
   }
 
-  if (remainingCredits <= 0) {
-    return makeInvalid('Remaining credits must be greater than zero to run a projection.');
-  }
-
   const existingWeightedPoints =
     exactExistingWeightedPoints !== undefined && Number.isFinite(exactExistingWeightedPoints)
       ? exactExistingWeightedPoints
       : completedCredits * currentCgpa;
+
+  // Handle completed degrees cleanly (0 remaining credits, >0 completed credits)
+  if (remainingCredits <= 0) {
+    if (completedCredits <= 0) {
+      return makeInvalid('Enter completed credits or remaining semester credits to run a projection.');
+    }
+    const finalCgpa = existingWeightedPoints / completedCredits;
+    const shortfall = Math.max(0, targetCgpa - finalCgpa);
+    return {
+      isValid: true,
+      feasibility: 'completed',
+      existingWeightedPoints,
+      remainingCredits: 0,
+      totalProjectedCredits: completedCredits,
+      requiredAverageSgpa: null,
+      maxAchievableCgpa: finalCgpa,
+      minAchievableCgpa: finalCgpa,
+      shortfallFromTarget: shortfall,
+      differenceFromTarget: finalCgpa - targetCgpa,
+      plannedFinalCgpa: finalCgpa,
+      projectedSeries: [],
+      scenarios: {
+        conservative: { ...emptyScenarios.conservative, averageSgpa: finalCgpa, finalCgpa },
+        balanced: { ...emptyScenarios.balanced, averageSgpa: finalCgpa, finalCgpa },
+        ambitious: { ...emptyScenarios.ambitious, averageSgpa: finalCgpa, finalCgpa },
+      },
+    };
+  }
 
   const totalProjectedCredits = completedCredits + remainingCredits;
   const requiredAverageSgpa =
@@ -595,11 +696,17 @@ export function calculateTargetSimulation(input: TargetSimulationInput): TargetS
       ? projectedSeries[projectedSeries.length - 1].projectedCgpa
       : null;
 
-  // Scenario presets anchored around current trajectory and max scale
-  const baseline = completedCredits > 0 ? currentCgpa : maxGradePoint * 0.8;
-  const realisticSgpa = Math.min(maxGradePoint, Math.max(0, baseline));
-  const optimisticSgpa = Math.min(maxGradePoint, Math.max(realisticSgpa, baseline + (maxGradePoint - baseline) * 0.45));
-  const maxSgpa = maxGradePoint;
+  const differenceFromTarget =
+    plannedFinalCgpa !== null ? plannedFinalCgpa - targetCgpa : null;
+
+  // Transparent mathematical scenarios anchored to current pace & scale ceiling
+  const baseline = completedCredits > 0 ? existingWeightedPoints / completedCredits : maxGradePoint * 0.8;
+  const conservativeSgpa = Math.min(maxGradePoint, Math.max(0, baseline - maxGradePoint * 0.05));
+  const balancedSgpa = Math.min(maxGradePoint, Math.max(0, baseline));
+  const ambitiousSgpa = Math.min(
+    maxGradePoint,
+    Math.max(balancedSgpa, baseline + (maxGradePoint - baseline) * 0.55)
+  );
 
   const projectUniform = (sgpa: number) =>
     (existingWeightedPoints + remainingCredits * sgpa) / totalProjectedCredits;
@@ -614,23 +721,27 @@ export function calculateTargetSimulation(input: TargetSimulationInput): TargetS
     maxAchievableCgpa,
     minAchievableCgpa,
     shortfallFromTarget,
+    differenceFromTarget,
     plannedFinalCgpa,
     projectedSeries,
     scenarios: {
-      realistic: {
-        label: 'Realistic',
-        averageSgpa: realisticSgpa,
-        finalCgpa: projectUniform(realisticSgpa),
+      conservative: {
+        label: 'Conservative',
+        description: 'Baseline minus 5% of scale (steady buffer scenario).',
+        averageSgpa: conservativeSgpa,
+        finalCgpa: projectUniform(conservativeSgpa),
       },
-      optimistic: {
-        label: 'Optimistic',
-        averageSgpa: optimisticSgpa,
-        finalCgpa: projectUniform(optimisticSgpa),
+      balanced: {
+        label: 'Balanced',
+        description: 'Holds current cumulative pace across remaining credits.',
+        averageSgpa: balancedSgpa,
+        finalCgpa: projectUniform(balancedSgpa),
       },
-      maximum: {
-        label: 'Maximum',
-        averageSgpa: maxSgpa,
-        finalCgpa: projectUniform(maxSgpa),
+      ambitious: {
+        label: 'Ambitious',
+        description: 'Closes 55% of the gap between current pace and scale max.',
+        averageSgpa: ambitiousSgpa,
+        finalCgpa: projectUniform(ambitiousSgpa),
       },
     },
   };
@@ -673,8 +784,11 @@ export function calculateWhatIf(
   const cgpaDelta =
     currentCgpa !== null && simulatedCgpa !== null ? simulatedCgpa - currentCgpa : null;
 
-  const totalApplicableCgpaCredits = currentCgpaResult.totalApplicableCredits;
   const semApplicableCredits = currentSgpa.applicableCredits;
+  const avgIncludedCredits =
+    currentSgpa.subjectResults.filter((r) => r.includedInGpa).length > 0
+      ? semApplicableCredits / currentSgpa.subjectResults.filter((r) => r.includedInGpa).length
+      : 0;
 
   const impacts: SubjectImpactRow[] = originalSubjects.map((orig, idx) => {
     const sim = simulatedSubjects.find((s) => s.id === orig.id) ?? orig;
@@ -683,33 +797,6 @@ export function calculateWhatIf(
       simulatedSgpa.subjectResults.find((r) => r.subject.id === orig.id) ??
       calculateSubjectContribution(sim, policy);
 
-    const pointDiff =
-      origRes.includedInGpa &&
-      simRes.includedInGpa &&
-      origRes.resolvedGradePoint !== null &&
-      simRes.resolvedGradePoint !== null
-        ? simRes.weightedPoints - origRes.weightedPoints
-        : simRes.weightedPoints - origRes.weightedPoints;
-
-    const subjectSgpaDelta =
-      semApplicableCredits > 0 ? pointDiff / semApplicableCredits : 0;
-    const subjectCgpaDelta =
-      existingMatch && totalApplicableCgpaCredits > 0
-        ? pointDiff / totalApplicableCgpaCredits
-        : 0;
-
-    const maxGainPoints =
-      origRes.includedInGpa && origRes.resolvedGradePoint !== null
-        ? Math.max(0, (policy.maxGradePoint - origRes.resolvedGradePoint) * orig.credits)
-        : 0;
-
-    const maxPotentialSgpaGain =
-      semApplicableCredits > 0 ? maxGainPoints / semApplicableCredits : 0;
-    const maxPotentialCgpaGain =
-      existingMatch && totalApplicableCgpaCredits > 0
-        ? maxGainPoints / totalApplicableCgpaCredits
-        : 0;
-
     const isModified =
       orig.gradeMode !== sim.gradeMode ||
       orig.letterGrade !== sim.letterGrade ||
@@ -717,11 +804,61 @@ export function calculateWhatIf(
       orig.credits !== sim.credits ||
       orig.type !== sim.type;
 
+    // Exact single-subject delta handles both grade point changes AND denominator shifts
+    let subjectSgpaDelta = 0;
+    let subjectCgpaDelta = 0;
+    if (isModified) {
+      const singleSwapped = originalSubjects.map((s) => (s.id === orig.id ? sim : s));
+      const swappedSgpa = calculateSgpa(singleSwapped, policy);
+      if (currentSgpa.sgpa !== null && swappedSgpa.sgpa !== null) {
+        subjectSgpaDelta = swappedSgpa.sgpa - currentSgpa.sgpa;
+      }
+      if (existingMatch && currentCgpa !== null) {
+        const swappedCgpa = calculateCgpa(buildReplacedSemesters(singleSwapped), policy);
+        if (swappedCgpa.cgpa !== null) {
+          subjectCgpaDelta = swappedCgpa.cgpa - currentCgpa;
+        }
+      }
+    }
+
+    // Exact max potential gain if this single subject were raised to maxGradePoint
+    let maxPotentialSgpaGain = 0;
+    let maxPotentialCgpaGain = 0;
+    if (origRes.includedInGpa && origRes.resolvedGradePoint !== null && orig.credits > 0) {
+      const maxSubject: Subject = {
+        ...orig,
+        gradeMode: 'numeric',
+        numericGrade: policy.maxGradePoint,
+      };
+      const maxSwapped = originalSubjects.map((s) => (s.id === orig.id ? maxSubject : s));
+      const maxSgpaRes = calculateSgpa(maxSwapped, policy);
+      if (currentSgpa.sgpa !== null && maxSgpaRes.sgpa !== null) {
+        maxPotentialSgpaGain = Math.max(0, maxSgpaRes.sgpa - currentSgpa.sgpa);
+      }
+      if (existingMatch && currentCgpa !== null) {
+        const maxCgpaRes = calculateCgpa(buildReplacedSemesters(maxSwapped), policy);
+        if (maxCgpaRes.cgpa !== null) {
+          maxPotentialCgpaGain = Math.max(0, maxCgpaRes.cgpa - currentCgpa);
+        }
+      }
+    }
+
+    const creditSharePct =
+      origRes.includedInGpa && semApplicableCredits > 0
+        ? (origRes.applicableCredits / semApplicableCredits) * 100
+        : 0;
+    const isHighCredit =
+      origRes.includedInGpa &&
+      origRes.applicableCredits > 0 &&
+      origRes.applicableCredits >= Math.max(4, avgIncludedCredits + 0.25);
+
     return {
       subjectId: orig.id,
       name: orig.name.trim() || orig.code?.trim() || `Subject ${idx + 1}`,
       code: orig.code,
       credits: orig.credits,
+      creditSharePct,
+      isHighCredit,
       currentPoint: origRes.resolvedGradePoint,
       simulatedPoint: simRes.resolvedGradePoint,
       currentLetter: origRes.resolvedLetter,
@@ -749,6 +886,7 @@ export function calculateWhatIf(
     currentCgpa,
     simulatedCgpa,
     cgpaDelta,
+    hasApproximateHistory: currentCgpaResult.hasApproximateSemesters,
     impacts,
     highestLeverageSubjectId: candidates.length > 0 ? candidates[0].subjectId : null,
   };

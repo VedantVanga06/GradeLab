@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { AlertTriangle, Edit3, Minus, Plus } from 'lucide-react';
+import { AlertTriangle, Edit3, Minus, Plus, Zap } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { QuickBaselineDialog } from '@/src/components/QuickBaselineDialog';
 import { Button } from '@/src/components/ui/button';
 import { Input } from '@/src/components/ui/controls';
 import { useGradeLab } from '@/src/context/GradeLabContext';
@@ -32,6 +33,13 @@ export function CgpaCalculatorPage() {
   const precision = state.settings.decimalPrecision;
   const maxGp = state.settings.policy.maxGradePoint;
   const semesterCount = state.settings.defaultSemesterCount;
+  const [quickOpen, setQuickOpen] = React.useState(false);
+  const [rowError, setRowError] = React.useState<string | null>(null);
+
+  const baselineRecord = state.semesters.find((s) => s.isCumulativeBaseline) ?? null;
+  const baselineSummary = baselineRecord
+    ? cgpaSummary.semesterSummaries.find((s) => s.semesterId === baselineRecord.id)
+    : null;
 
   const setSemesterCount = (next: number) => {
     const clamped = Math.min(12, Math.max(1, next));
@@ -55,15 +63,20 @@ export function CgpaCalculatorPage() {
   }, [semesterCount, state.semesters, cgpaSummary.semesterSummaries]);
 
   const handleManualSgpaChange = (semNum: number, raw: string) => {
-    const existing = state.semesters.find((s) => s.semesterNumber === semNum);
+    const existing = state.semesters.find((s) => !s.isCumulativeBaseline && s.semesterNumber === semNum);
     if (raw === '') {
+      setRowError(null);
       if (existing && existing.entryMode === 'summary') {
         updateSemesterMeta(existing.id, { manualSgpa: undefined });
       }
       return;
     }
     const val = Number(raw);
-    if (!Number.isFinite(val) || val < 0 || val > maxGp) return;
+    if (!Number.isFinite(val) || val < 0 || val > maxGp) {
+      setRowError(`Semester ${semNum}: SGPA must be between 0 and ${maxGp}.`);
+      return;
+    }
+    setRowError(null);
     upsertSummarySemester(
       semNum,
       existing?.label ?? `Semester ${semNum}`,
@@ -74,15 +87,20 @@ export function CgpaCalculatorPage() {
   };
 
   const handleManualCreditsChange = (semNum: number, raw: string) => {
-    const existing = state.semesters.find((s) => s.semesterNumber === semNum);
+    const existing = state.semesters.find((s) => !s.isCumulativeBaseline && s.semesterNumber === semNum);
     if (raw === '') {
+      setRowError(null);
       if (existing && existing.entryMode === 'summary') {
         updateSemesterMeta(existing.id, { manualCredits: 0 });
       }
       return;
     }
     const val = Number(raw);
-    if (!Number.isFinite(val) || val < 0 || val > 60) return;
+    if (!Number.isFinite(val) || val < 0 || val > 60) {
+      setRowError(`Semester ${semNum}: Credits must be between 0 and 60.`);
+      return;
+    }
+    setRowError(null);
     upsertSummarySemester(
       semNum,
       existing?.label ?? `Semester ${semNum}`,
@@ -93,9 +111,9 @@ export function CgpaCalculatorPage() {
   };
 
   const chartData = cgpaSummary.semesterSummaries
-    .filter((s) => s.sgpa !== null && !s.hasErrors && s.applicableCredits > 0)
+    .filter((s) => !s.skippedDuplicate && s.sgpa !== null && !s.hasErrors && s.applicableCredits > 0)
     .map((s) => ({
-      name: `Sem ${s.semesterNumber}`,
+      name: s.isCumulativeBaseline ? 'Prior' : `Sem ${s.semesterNumber}`,
       sgpa: Number(s.sgpa!.toFixed(4)),
       credits: s.applicableCredits,
     }));
@@ -118,30 +136,36 @@ export function CgpaCalculatorPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs text-ink-muted">Semesters</span>
-          <div className="inline-flex items-center border border-line rounded-md bg-surface">
-            <button
-              type="button"
-              onClick={() => setSemesterCount(semesterCount - 1)}
-              aria-label="Decrease semester count"
-              disabled={semesterCount <= 1}
-              className="inline-flex h-8 w-8 items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle disabled:opacity-40 cursor-pointer"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <span className="w-8 text-center font-mono text-sm font-medium tabular-nums">
-              {semesterCount}
-            </span>
-            <button
-              type="button"
-              onClick={() => setSemesterCount(semesterCount + 1)}
-              aria-label="Increase semester count"
-              disabled={semesterCount >= 12}
-              className="inline-flex h-8 w-8 items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle disabled:opacity-40 cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <Button variant="outline" size="sm" onClick={() => setQuickOpen(true)}>
+            <Zap className="h-3.5 w-3.5" />
+            {baselineRecord ? 'Edit baseline' : 'Start with current CGPA'}
+          </Button>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-ink-muted">Semesters</span>
+            <div className="inline-flex items-center border border-line rounded-md bg-surface">
+              <button
+                type="button"
+                onClick={() => setSemesterCount(semesterCount - 1)}
+                aria-label="Decrease semester count"
+                disabled={semesterCount <= 1}
+                className="inline-flex h-8 w-8 items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle disabled:opacity-40 cursor-pointer"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="w-8 text-center font-mono text-sm font-medium tabular-nums">
+                {semesterCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSemesterCount(semesterCount + 1)}
+                aria-label="Increase semester count"
+                disabled={semesterCount >= 12}
+                className="inline-flex h-8 w-8 items-center justify-center text-ink-secondary hover:text-ink hover:bg-subtle disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -204,12 +228,18 @@ export function CgpaCalculatorPage() {
 
       {/* Semester Table */}
       <section className="rounded-lg border border-line bg-surface overflow-hidden">
-        <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-3">
+        <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-ink">Semester breakdown</h2>
           <span className="text-xs text-ink-muted">
             Detailed records use exact subject points automatically
           </span>
         </div>
+
+        {rowError && (
+          <div className="px-4 py-2 border-b border-danger/20 bg-danger-soft text-xs text-danger">
+            {rowError}
+          </div>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] text-sm">
@@ -224,6 +254,30 @@ export function CgpaCalculatorPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
+              {baselineRecord && (
+                <tr className="bg-subtle/35">
+                  <td className="py-2.5 pl-4 pr-2 font-medium text-ink">
+                    <div>{baselineRecord.label}</div>
+                    <div className="text-xs font-normal text-ink-muted">Cumulative summary</div>
+                  </td>
+                  <td className="py-2.5 px-2 text-xs text-warning">Est. · Prior baseline</td>
+                  <td className="py-2.5 px-2 text-right font-mono font-medium text-ink tabular-nums">
+                    {formatScore(baselineRecord.manualSgpa, precision)}
+                  </td>
+                  <td className="py-2.5 px-2 text-right font-mono text-ink-secondary tabular-nums">
+                    {formatCredits(baselineRecord.manualCredits)}
+                  </td>
+                  <td className="py-2.5 px-2 text-right font-mono tabular-nums text-ink">
+                    {formatScore(baselineSummary?.cumulativeCgpa, precision)}
+                  </td>
+                  <td className="py-2.5 pl-2 pr-4 text-right">
+                    <Button variant="ghost" size="sm" onClick={() => setQuickOpen(true)}>
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  </td>
+                </tr>
+              )}
               {rows.map(({ semNum, record, summary }) => {
                 const isDetailed = record?.entryMode === 'detailed' && record.subjects.length > 0;
                 const detailedCalc = isDetailed
@@ -388,6 +442,8 @@ export function CgpaCalculatorPage() {
           </div>
         </section>
       )}
+
+      <QuickBaselineDialog open={quickOpen} onClose={() => setQuickOpen(false)} />
     </div>
   );
 }

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#0E1013" />
+  <rect x="48" y="48" width="1104" height="534" rx="16" fill="#15181D" stroke="#282D36" stroke-width="2" />
+
+  <!-- Subtle gridlines -->
+  <line x1="680" y1="180" x2="1080" y2="180" stroke="#282D36" stroke-width="1" stroke-dasharray="4 6" />
+  <line x1="680" y1="260" x2="1080" y2="260" stroke="#282D36" stroke-width="1" stroke-dasharray="4 6" />
+  <line x1="680" y1="340" x2="1080" y2="340" stroke="#282D36" stroke-width="1" stroke-dasharray="4 6" />
+  <line x1="680" y1="420" x2="1080" y2="420" stroke="#282D36" stroke-width="1" />
+
+  <!-- Chart preview -->
+  <polyline points="700,320 775,270 850,335 925,290 1000,380 1065,245" stroke="#7B8BF5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="700,320 775,295 850,310 925,300 1000,328 1065,290" stroke="#2DD4BF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 6" />
+  <circle cx="700" cy="320" r="6" fill="#7B8BF5" />
+  <circle cx="775" cy="270" r="6" fill="#7B8BF5" />
+  <circle cx="850" cy="335" r="6" fill="#7B8BF5" />
+  <circle cx="925" cy="290" r="6" fill="#7B8BF5" />
+  <circle cx="1000" cy="380" r="6" fill="#7B8BF5" />
+  <circle cx="1065" cy="245" r="6" fill="#2DD4BF" />
+
+  <!-- Brand Mark -->
+  <rect x="108" y="138" width="56" height="56" rx="12" fill="#7B8BF5" />
+  <path d="M122 178V166" stroke="#0E1013" stroke-width="4.2" stroke-linecap="round" />
+  <path d="M131.5 178V158" stroke="#0E1013" stroke-width="4.2" stroke-linecap="round" />
+  <path d="M141 178V163" stroke="#0E1013" stroke-width="4.2" stroke-linecap="round" />
+  <path d="M150 178V152" stroke="#1E2440" stroke-width="4.2" stroke-linecap="round" />
+  <text x="184" y="179" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="38" font-weight="700" fill="#F2F3F5">GradeLab</text>
+
+  <!-- Main Heading -->
+  <text x="108" y="280" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="48" font-weight="700" fill="#F2F3F5">Academic Performance</text>
+  <text x="108" y="340" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="48" font-weight="700" fill="#7B8BF5">Planner</text>
+
+  <!-- Subtitle -->
+  <text x="108" y="400" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="22" fill="#B8BDC6">Exact credit-weighted SGPA &amp; CGPA, target simulation,</text>
+  <text x="108" y="432" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="22" fill="#B8BDC6">and what-if grade analysis — stored privately in your browser.</text>
+
+  <!-- Footer pills -->
+  <rect x="108" y="485" width="176" height="36" rx="8" fill="#1D2128" stroke="#282D36" />
+  <text x="196" y="509" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="14" fill="#B8BDC6">Local-First</text>
+
+  <rect x="298" y="485" width="176" height="36" rx="8" fill="#1D2128" stroke="#282D36" />
+  <text x="386" y="509" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="14" fill="#B8BDC6">No Account Needed</text>
+
+  <rect x="488" y="485" width="136" height="36" rx="8" fill="#1D2128" stroke="#282D36" />
+  <text x="556" y="509" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="14" fill="#2DD4BF">v1.1.0</text>
+
+  <text x="1080" y="509" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="14" fill="#8E95A2">grade-lab-three.vercel.app</text>
+</svg>

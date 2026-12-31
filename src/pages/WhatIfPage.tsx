@@ -50,6 +50,18 @@ export function WhatIfPage() {
       : DRAFT_OPTION_ID
   );
 
+  // Keep selectedId valid when switching between Demo Mode and real records
+  React.useEffect(() => {
+    if (selectedId === DRAFT_OPTION_ID) return;
+    if (!detailedSemesters.some((s) => s.id === selectedId)) {
+      setSelectedId(
+        detailedSemesters.length > 0
+          ? detailedSemesters[detailedSemesters.length - 1].id
+          : DRAFT_OPTION_ID
+      );
+    }
+  }, [detailedSemesters, selectedId]);
+
   const selectedSemester = React.useMemo(
     () => detailedSemesters.find((s) => s.id === selectedId) ?? null,
     [detailedSemesters, selectedId]
@@ -65,7 +77,6 @@ export function WhatIfPage() {
   );
   const [confirmApply, setConfirmApply] = React.useState(false);
 
-  // Reset simulated copy whenever selection or underlying original records change
   React.useEffect(() => {
     setSimulatedSubjects(structuredClone(originalSubjects));
   }, [selectedId, originalSubjects]);
@@ -151,7 +162,7 @@ export function WhatIfPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="w-48">
+          <div className="min-w-[220px]">
             <Select
               aria-label="Select semester to analyze"
               value={selectedId}
@@ -205,17 +216,17 @@ export function WhatIfPage() {
         <>
           {/* Current vs Simulated Strip */}
           <section className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
-            <div className="md:col-span-7 grid grid-cols-2 border border-line rounded-lg bg-surface divide-x divide-line">
-              <div className="p-5 sm:p-6">
+            <div className="md:col-span-7 grid grid-cols-2 border border-line rounded-lg bg-surface divide-x divide-line overflow-hidden">
+              <div className="p-4 sm:p-5">
                 <div className="text-xs font-medium text-ink-muted">
                   {selectedSemester ? `${selectedSemester.label} SGPA` : 'Draft SGPA'}
                 </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
-                  <span className="font-mono text-xl text-ink-muted tabular-nums">
+                <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                  <span className="font-mono text-lg sm:text-xl text-ink-muted tabular-nums">
                     {formatScore(analysis.currentSgpa.sgpa, precision)}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
-                  <span className="font-mono text-3xl font-semibold text-ink tabular-nums">
+                  <span className="font-mono text-2xl sm:text-3xl font-semibold text-ink tabular-nums">
                     {formatScore(analysis.simulatedSgpa.sgpa, precision)}
                   </span>
                 </div>
@@ -230,16 +241,18 @@ export function WhatIfPage() {
                 </div>
               </div>
 
-              <div className="p-5 sm:p-6">
-                <div className="text-xs font-medium text-ink-muted">Cumulative CGPA</div>
+              <div className="p-4 sm:p-5">
+                <div className="text-xs font-medium text-ink-muted">
+                  Cumulative CGPA{analysis.hasApproximateHistory ? ' (est.)' : ''}
+                </div>
                 {selectedSemester ? (
                   <>
-                    <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
-                      <span className="font-mono text-xl text-ink-muted tabular-nums">
+                    <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                      <span className="font-mono text-lg sm:text-xl text-ink-muted tabular-nums">
                         {formatScore(analysis.currentCgpa, precision)}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
-                      <span className="font-mono text-3xl font-semibold text-ink tabular-nums">
+                      <span className="font-mono text-2xl sm:text-3xl font-semibold text-ink tabular-nums">
                         {formatScore(analysis.simulatedCgpa, precision)}
                       </span>
                     </div>
@@ -262,7 +275,7 @@ export function WhatIfPage() {
             </div>
 
             {/* Highest-Impact Highlight */}
-            <div className="md:col-span-5 rounded-lg border border-line bg-surface p-5 sm:p-6 flex flex-col justify-center">
+            <div className="md:col-span-5 rounded-lg border border-line bg-surface p-4 sm:p-5 flex flex-col justify-center">
               <div className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
                 <TrendingUp className="h-3.5 w-3.5" />
                 Highest credit-weighted leverage
@@ -273,7 +286,7 @@ export function WhatIfPage() {
                     {highestLeverage.name}
                   </div>
                   <p className="mt-1 text-xs text-ink-secondary leading-relaxed tabular-nums">
-                    {formatCredits(highestLeverage.credits)} credits · currently{' '}
+                    {formatCredits(highestLeverage.credits)} credits ({formatScore(highestLeverage.creditSharePct, 0)}% of term) · currently{' '}
                     <span className="font-mono font-medium text-ink">
                       {highestLeverage.currentLetter}
                     </span>
@@ -315,15 +328,16 @@ export function WhatIfPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] text-sm">
+              <table className="w-full min-w-[760px] text-sm">
                 <thead>
                   <tr className="border-b border-line bg-subtle/60 text-left text-xs font-medium text-ink-muted">
-                    <th className="py-2.5 pl-4 pr-2 w-[30%]">Subject</th>
-                    <th className="py-2.5 px-2 w-[10%] text-right">Credits</th>
-                    <th className="py-2.5 px-2 w-[12%] text-center">Current</th>
-                    <th className="py-2.5 px-2 w-[18%]">Simulated grade</th>
-                    <th className="py-2.5 px-2 w-[14%] text-right">SGPA impact</th>
-                    <th className="py-2.5 pl-2 pr-4 w-[16%] text-right">Max potential</th>
+                    <th className="py-2.5 pl-4 pr-2 w-[26%]">Subject</th>
+                    <th className="py-2.5 px-2 w-[12%] text-right">Weight</th>
+                    <th className="py-2.5 px-2 w-[11%] text-center">Current</th>
+                    <th className="py-2.5 px-2 w-[17%]">Hypothetical</th>
+                    <th className="py-2.5 px-2 w-[11%] text-right">SGPA Δ</th>
+                    <th className="py-2.5 px-2 w-[11%] text-right">CGPA Δ</th>
+                    <th className="py-2.5 pl-2 pr-4 w-[12%] text-right">Max gain</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -344,14 +358,25 @@ export function WhatIfPage() {
                       >
                         <td className="py-2.5 pl-4 pr-2">
                           <div className="font-medium text-ink">{row.name}</div>
-                          <div className="text-xs text-ink-muted">
-                            {row.code ? <span>{row.code}</span> : null}
-                            {row.code && isTop ? <span aria-hidden="true"> · </span> : null}
-                            {isTop ? <span className="text-accent font-medium">Top impact</span> : null}
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted mt-0.5">
+                            {row.code && <span className="font-mono">{row.code}</span>}
+                            {row.isHighCredit && (
+                              <span className="rounded-xs bg-subtle border border-line px-1 py-px text-ink-secondary">
+                                High credit
+                              </span>
+                            )}
+                            {isTop && (
+                              <span className="text-accent font-medium">Top leverage</span>
+                            )}
                           </div>
                         </td>
-                        <td className="py-2.5 px-2 text-right font-mono tabular-nums text-ink-secondary">
-                          {formatCredits(row.credits)}
+                        <td className="py-2.5 px-2 text-right font-mono text-xs tabular-nums text-ink-secondary">
+                          <div>{formatCredits(row.credits)} cr</div>
+                          {row.creditSharePct > 0 && (
+                            <div className="text-[10.5px] text-ink-muted">
+                              {formatScore(row.creditSharePct, 0)}%
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5 px-2 text-center font-mono text-xs text-ink-secondary tabular-nums">
                           {row.currentLetter}
@@ -380,6 +405,15 @@ export function WhatIfPage() {
                             </span>
                           ) : (
                             <span className="text-ink-muted">0.00</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-xs tabular-nums">
+                          {selectedSemester && Math.abs(row.cgpaDelta) > 1e-9 ? (
+                            <span className={row.cgpaDelta > 0 ? 'text-positive font-medium' : 'text-danger font-medium'}>
+                              {formatDelta(row.cgpaDelta, Math.max(precision, 3))}
+                            </span>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
                           )}
                         </td>
                         <td className="py-2.5 pl-2 pr-4 text-right font-mono text-xs text-ink-secondary tabular-nums">

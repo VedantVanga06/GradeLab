@@ -2,20 +2,28 @@ import * as React from 'react';
 import {
   Archive,
   Calculator,
+  Compass,
   GitCompareArrows,
+  Info,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
+  RotateCcw,
   Settings,
+  Share2,
   Sigma,
   Sun,
   Target,
   X,
 } from 'lucide-react';
+import { AboutDialog } from '@/src/components/AboutDialog';
+import { BrandMark } from '@/src/components/BrandMark';
+import { DemoWalkthrough } from '@/src/components/DemoWalkthrough';
 import { useGradeLab } from '@/src/context/GradeLabContext';
+import { APP_VERSION, PUBLIC_URL } from '@/src/lib/constants';
 import { RouteId } from '@/src/lib/types';
 import { cn } from '@/src/lib/utils';
-import { BrandMark } from './BrandMark';
 
 interface NavItem {
   id: RouteId;
@@ -38,23 +46,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     activeRoute,
     navigate,
-    state,
+    isDarkActive,
     updateSettings,
     storageWarning,
     dismissStorageWarning,
-    clearSampleData,
+    isDemoMode,
+    resetDemoMode,
+    exitDemoMode,
+    openWalkthrough,
+    walkthroughOpen,
     toasts,
     dismissToast,
+    pushToast,
   } = useGradeLab();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-
-  const isDarkActive =
-    typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('dark');
+  const [aboutOpen, setAboutOpen] = React.useState(false);
 
   const toggleQuickTheme = () => {
-    const nextTheme = state.settings.theme === 'dark' ? 'light' : state.settings.theme === 'light' ? 'dark' : isDarkActive ? 'light' : 'dark';
+    const nextTheme = isDarkActive ? 'light' : 'dark';
     updateSettings({ theme: nextTheme });
+  };
+
+  const handleShare = async () => {
+    const shareData = {
+      title: 'GradeLab — Academic Performance Planner',
+      text: 'Calculate exact credit-weighted SGPA and CGPA, simulate graduation targets, and run what-if grade analyses locally in your browser.',
+      url: PUBLIC_URL,
+    };
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share(shareData);
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(PUBLIC_URL);
+        pushToast({ text: 'Copied GradeLab link to clipboard.', tone: 'positive' });
+        return;
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+    }
+    pushToast({ text: `Share URL: ${PUBLIC_URL}`, tone: 'neutral' });
   };
 
   const currentItem = NAV_ITEMS.find((i) => i.id === activeRoute) ?? NAV_ITEMS[0];
@@ -68,7 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex bg-canvas text-ink">
       {/* Desktop Sidebar */}
       <aside className="no-print hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-line bg-surface">
-        <div className="h-14 flex items-center px-5 border-b border-line">
+        <div className="h-14 flex items-center justify-between px-5 border-b border-line">
           <button
             type="button"
             onClick={() => handleNavClick('dashboard')}
@@ -76,6 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <BrandMark />
           </button>
+          <span className="font-mono text-[10px] text-ink-muted">v{APP_VERSION}</span>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Main navigation">
@@ -102,20 +135,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-line flex items-center justify-between gap-2 text-xs text-ink-muted">
-          <span>Stored locally</span>
-          <button
-            type="button"
-            onClick={toggleQuickTheme}
-            aria-label="Toggle color theme"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-canvas text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
-          >
-            {state.settings.theme === 'dark' ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
-            )}
-          </button>
+        <div className="p-3 border-t border-line space-y-2">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setAboutOpen(true)}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+            >
+              <Info className="h-3.5 w-3.5" />
+              About
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle transition-colors cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              Share
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2 px-1 text-xs text-ink-muted">
+            <span>{isDemoMode ? 'Demo isolated' : 'Stored locally'}</span>
+            <button
+              type="button"
+              onClick={toggleQuickTheme}
+              aria-label={`Switch to ${isDarkActive ? 'light' : 'dark'} theme`}
+              title={`Switch to ${isDarkActive ? 'light' : 'dark'} theme`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-canvas text-ink-secondary hover:text-ink hover:border-line-strong transition-colors cursor-pointer"
+            >
+              {isDarkActive ? (
+                <Sun className="h-3.5 w-3.5" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -128,12 +182,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Navigation menu"
         >
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0 bg-black/45"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-64 max-w-[82vw] h-full bg-surface border-r border-line flex flex-col">
+          <div className="relative z-10 w-68 max-w-[84vw] h-full bg-surface border-r border-line flex flex-col">
             <div className="h-14 flex items-center justify-between px-4 border-b border-line">
-              <BrandMark />
+              <div className="flex items-center gap-2">
+                <BrandMark />
+                <span className="font-mono text-[10px] text-ink-muted">v{APP_VERSION}</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
@@ -166,20 +223,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
-            <div className="p-4 border-t border-line flex items-center justify-between text-xs text-ink-muted">
-              <span>Local-only storage</span>
-              <button
-                type="button"
-                onClick={toggleQuickTheme}
-                aria-label="Toggle color theme"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-canvas text-ink-secondary hover:text-ink cursor-pointer"
-              >
-                {state.settings.theme === 'dark' ? (
-                  <Sun className="h-3.5 w-3.5" />
-                ) : (
-                  <Moon className="h-3.5 w-3.5" />
-                )}
-              </button>
+            <div className="p-3 border-t border-line space-y-2">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setAboutOpen(true);
+                  }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle cursor-pointer"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                  About
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleShare();
+                  }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-md text-xs text-ink-secondary hover:text-ink hover:bg-subtle cursor-pointer"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share
+                </button>
+              </div>
+              <div className="flex items-center justify-between px-1 text-xs text-ink-muted">
+                <span>{isDemoMode ? 'Demo Mode (isolated)' : 'Local-only storage'}</span>
+                <button
+                  type="button"
+                  onClick={toggleQuickTheme}
+                  aria-label={`Switch to ${isDarkActive ? 'light' : 'dark'} theme`}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-canvas text-ink-secondary hover:text-ink cursor-pointer"
+                >
+                  {isDarkActive ? (
+                    <Sun className="h-3.5 w-3.5" />
+                  ) : (
+                    <Moon className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -187,8 +270,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Compact Mobile Top Bar (<= 56px, well under 15% mobile viewport cap) */}
-        <header className="no-print lg:hidden sticky top-0 z-30 h-14 flex items-center justify-between gap-3 px-4 border-b border-line bg-surface">
+        {/* Compact Mobile Top Bar */}
+        <header className="no-print lg:hidden sticky top-0 z-30 h-14 flex items-center justify-between gap-2 px-3 sm:px-4 border-b border-line bg-surface">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -202,20 +285,85 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {currentItem.label}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => handleNavClick('dashboard')}
-            aria-label="GradeLab Home"
-            className="shrink-0 cursor-pointer"
-          >
-            <BrandMark compact />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleQuickTheme}
+              aria-label={`Switch to ${isDarkActive ? 'light' : 'dark'} theme`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary hover:bg-subtle cursor-pointer"
+            >
+              {isDarkActive ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('dashboard')}
+              aria-label="GradeLab Home"
+              className="shrink-0 cursor-pointer"
+            >
+              <BrandMark compact />
+            </button>
+          </div>
         </header>
 
-        {/* Optional Notices (Storage Recovery / Sample Data Notice) */}
+        {/* Compact Demo Mode Indicator Bar */}
+        {isDemoMode && (
+          <div
+            role="status"
+            aria-label="Demo mode indicator"
+            className="no-print border-b border-accent/25 bg-accent-soft px-4 sm:px-6 lg:px-8 py-2"
+          >
+            <div className="max-w-[1160px] mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex items-center rounded-sm bg-accent px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-ink shrink-0">
+                  Demo Mode
+                </span>
+                <span className="text-ink-secondary truncate sm:whitespace-normal">
+                  Fictional B.Tech student · edits stay isolated from your real records.
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                {!walkthroughOpen && (
+                  <button
+                    type="button"
+                    onClick={() => openWalkthrough(0)}
+                    className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink cursor-pointer whitespace-nowrap"
+                  >
+                    <Compass className="h-3.5 w-3.5" />
+                    Guide
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={resetDemoMode}
+                  className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset Demo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exitDemoMode('dashboard')}
+                  className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink cursor-pointer whitespace-nowrap"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Exit Demo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exitDemoMode('sgpa')}
+                  className="font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  Start My Own Records
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Storage Recovery Warning */}
         {storageWarning && (
           <div className="no-print px-4 sm:px-6 lg:px-8 pt-4">
-            <div className="flex items-start justify-between gap-4 rounded-md border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-ink">
+            <div className="max-w-[1160px] mx-auto flex items-start justify-between gap-4 rounded-md border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-ink">
               <span>{storageWarning}</span>
               <button
                 type="button"
@@ -223,23 +371,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="text-xs font-medium text-warning hover:underline whitespace-nowrap cursor-pointer"
               >
                 Dismiss
-              </button>
-            </div>
-          </div>
-        )}
-
-        {state.isSampleData && (
-          <div className="no-print px-4 sm:px-6 lg:px-8 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-subtle px-4 py-2 text-xs text-ink-secondary">
-              <span>
-                Showing <strong className="font-semibold text-ink">sample curriculum data</strong> for exploration — not actual student records.
-              </span>
-              <button
-                type="button"
-                onClick={clearSampleData}
-                className="font-medium text-accent hover:underline whitespace-nowrap cursor-pointer"
-              >
-                Clear sample data
               </button>
             </div>
           </div>
@@ -253,16 +384,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Quiet Footer */}
         <footer className="no-print mt-auto border-t border-line px-4 sm:px-6 lg:px-8 py-4">
           <div className="max-w-[1160px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-ink-muted">
-            <span>GradeLab — Academic Performance Planner</span>
-            <span>All calculations and records stay in your browser.</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>GradeLab v{APP_VERSION} — Academic Performance Planner</span>
+              <button
+                type="button"
+                onClick={() => setAboutOpen(true)}
+                className="hover:text-ink underline-offset-2 hover:underline cursor-pointer"
+              >
+                About & Privacy
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                className="hover:text-ink underline-offset-2 hover:underline cursor-pointer"
+              >
+                Share
+              </button>
+            </div>
+            <span>Local-only storage. Export backups regularly.</span>
           </div>
         </footer>
       </div>
 
+      {/* Optional Dismissible Walkthrough */}
+      <DemoWalkthrough />
+
+      {/* About & Privacy Modal */}
+      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
+
       {/* Subtle Toast Stack */}
       {toasts.length > 0 && (
         <div
-          className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)]"
+          className={cn(
+            'no-print fixed z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)]',
+            isDemoMode && walkthroughOpen ? 'top-16 right-4' : 'bottom-4 right-4'
+          )}
           aria-live="polite"
         >
           {toasts.map((toast) => (

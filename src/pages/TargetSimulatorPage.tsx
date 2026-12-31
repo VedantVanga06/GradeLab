@@ -16,18 +16,49 @@ import { useGradeLab } from '@/src/context/GradeLabContext';
 import {
   calculateTargetSimulation,
   formatCredits,
+  formatDelta,
   formatScore,
 } from '@/src/lib/calculations';
-import { WORKED_TARGET_EXAMPLE } from '@/src/lib/constants';
+import {
+  DEMO_REMAINING_SEMESTERS,
+  WORKED_TARGET_EXAMPLE,
+} from '@/src/lib/constants';
 import { FutureSemesterPlan } from '@/src/lib/types';
 
+function parseFinite(raw: string, fallback: number): number {
+  if (raw.trim() === '') return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export function TargetSimulatorPage() {
-  const { state, cgpaSummary, pushToast } = useGradeLab();
+  const { state, cgpaSummary, isDemoMode, pushToast } = useGradeLab();
   const precision = state.settings.decimalPrecision;
   const maxGp = state.settings.policy.maxGradePoint;
 
   const hasSavedRecords =
     cgpaSummary.cgpa !== null && cgpaSummary.totalApplicableCredits > 0;
+
+  const buildDefaultFutureSemesters = React.useCallback((): FutureSemesterPlan[] => {
+    if (isDemoMode) {
+      return structuredClone(DEMO_REMAINING_SEMESTERS);
+    }
+    const maxTermNum = state.semesters.reduce(
+      (max, s) => (s.isCumulativeBaseline ? max : Math.max(max, s.semesterNumber)),
+      0
+    );
+    const startSem = hasSavedRecords ? maxTermNum + 1 : 5;
+    const count = Math.max(
+      1,
+      Math.min(8, state.settings.defaultSemesterCount - startSem + 1 || 3)
+    );
+    const defaultSgpa = Math.min(maxGp, hasSavedRecords ? Number(cgpaSummary.cgpa!.toFixed(2)) : 9.0);
+    return Array.from({ length: count }, (_, i) => ({
+      semesterNumber: startSem + i,
+      credits: 20,
+      plannedSgpa: defaultSgpa,
+    }));
+  }, [isDemoMode, state.semesters, state.settings.defaultSemesterCount, hasSavedRecords, maxGp, cgpaSummary.cgpa]);
 
   const [useSavedRecords, setUseSavedRecords] = React.useState(hasSavedRecords);
   const [customCgpa, setCustomCgpa] = React.useState(
@@ -37,19 +68,25 @@ export function TargetSimulatorPage() {
     hasSavedRecords ? cgpaSummary.totalApplicableCredits : 80
   );
   const [targetCgpa, setTargetCgpa] = React.useState(state.settings.targetCgpa);
-  const [remainingSemesters, setRemainingSemesters] = React.useState<FutureSemesterPlan[]>(() => {
-    const startSem = hasSavedRecords
-      ? Math.max(...state.semesters.map((s) => s.semesterNumber), 0) + 1
-      : 5;
-    const count = Math.max(1, Math.min(8, state.settings.defaultSemesterCount - startSem + 1 || 3));
-    return Array.from({ length: count }, (_, i) => ({
-      semesterNumber: startSem + i,
-      credits: 20,
-      plannedSgpa: Math.min(maxGp, 9.0),
-    }));
-  });
+  const [remainingSemesters, setRemainingSemesters] = React.useState<FutureSemesterPlan[]>(
+    buildDefaultFutureSemesters
+  );
+  const [scenarioOffset, setScenarioOffset] = React.useState(0);
 
-  // Sync automatically if user flips back to "Use saved records"
+  // Re-sync cleanly when toggling into/out of Demo Mode
+  React.useEffect(() => {
+    setUseSavedRecords(hasSavedRecords);
+    setTargetCgpa(state.settings.targetCgpa);
+    setScenarioOffset(0);
+    setRemainingSemesters(buildDefaultFutureSemesters());
+    if (hasSavedRecords) {
+      setCustomCgpa(Number(cgpaSummary.cgpa!.toFixed(4)));
+      setCustomCredits(cgpaSummary.totalApplicableCredits);
+    }
+    // Only re-initialize when demo mode flips or saved record availability changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemoMode]);
+
   const effectiveCgpa = useSavedRecords && hasSavedRecords ? cgpaSummary.cgpa! : customCgpa;
   const effectiveCredits =
     useSavedRecords && hasSavedRecords ? cgpaSummary.totalApplicableCredits : customCredits;
@@ -57,6 +94,9 @@ export function TargetSimulatorPage() {
     useSavedRecords && hasSavedRecords && !cgpaSummary.hasApproximateSemesters
       ? cgpaSummary.totalWeightedPoints
       : undefined;
+
+  const isEstimatedBaseline =
+    !useSavedRecords || !hasSavedRecords || cgpaSummary.hasApproximateSemesters;
 
   const sim = React.useMemo(
     () =>
@@ -71,11 +111,43 @@ export function TargetSimulatorPage() {
     [effectiveCgpa, effectiveCredits, effectiveExactPoints, remainingSemesters, targetCgpa, maxGp]
   );
 
+  // Adjusted scenarios let students shift all 3 mathematical presets together
+  const adjustedScenarios = React.useMemo(() => {
+    const project = (sgpa: number) => {
+      if (!sim.isValid || sim.remainingCredits <= 0 || sim.totalProjectedCredits <= 0) {
+        return null;
+      }
+      return (sim.existingWeightedPoints + sim.remainingCredits * sgpa) / sim.totalProjectedCredits;
+    };
+    const clamp = (v: number) => Math.min(maxGp, Math.max(0, v));
+    return [
+      {
+        key: 'conservative' as const,
+        ...sim.scenarios.conservative,
+        averageSgpa: clamp(sim.scenarios.conservative.averageSgpa + scenarioOffset),
+        finalCgpa: project(clamp(sim.scenarios.conservative.averageSgpa + scenarioOffset)),
+      },
+      {
+        key: 'balanced' as const,
+        ...sim.scenarios.balanced,
+        averageSgpa: clamp(sim.scenarios.balanced.averageSgpa + scenarioOffset),
+        finalCgpa: project(clamp(sim.scenarios.balanced.averageSgpa + scenarioOffset)),
+      },
+      {
+        key: 'ambitious' as const,
+        ...sim.scenarios.ambitious,
+        averageSgpa: clamp(sim.scenarios.ambitious.averageSgpa + scenarioOffset),
+        finalCgpa: project(clamp(sim.scenarios.ambitious.averageSgpa + scenarioOffset)),
+      },
+    ];
+  }, [sim, scenarioOffset, maxGp]);
+
   const loadWorkedExample = () => {
     setUseSavedRecords(false);
     setCustomCgpa(WORKED_TARGET_EXAMPLE.currentCgpa);
     setCustomCredits(WORKED_TARGET_EXAMPLE.completedCredits);
     setTargetCgpa(WORKED_TARGET_EXAMPLE.targetCgpa);
+    setScenarioOffset(0);
     setRemainingSemesters(structuredClone(WORKED_TARGET_EXAMPLE.remainingSemesters));
     pushToast({
       text: 'Loaded worked example: 100 credits @ 9.12 + 60 remaining → target 9.30.',
@@ -88,11 +160,15 @@ export function TargetSimulatorPage() {
     setRemainingSemesters((prev) =>
       prev.map((sem) => ({ ...sem, plannedSgpa: clamped }))
     );
-    pushToast({ text: `Applied ${label} scenario (${formatScore(clamped, 2)} SGPA).`, tone: 'neutral' });
+    pushToast({
+      text: `Applied ${label} scenario (${formatScore(clamped, 2)} SGPA).`,
+      tone: 'neutral',
+    });
   };
 
   const updateFutureSemCount = (count: number) => {
-    const clamped = Math.min(10, Math.max(1, count));
+    if (!Number.isFinite(count)) return;
+    const clamped = Math.min(10, Math.max(0, Math.round(count)));
     setRemainingSemesters((prev) => {
       if (clamped === prev.length) return prev;
       if (clamped < prev.length) return prev.slice(0, clamped);
@@ -115,26 +191,23 @@ export function TargetSimulatorPage() {
     );
   };
 
-  // Build trajectory chart combining Actual + Projected points distinctly
   const chartData = React.useMemo(() => {
     const points: {
       name: string;
       actualCgpa: number | null;
       projectedCgpa: number | null;
-      kind: 'Actual' | 'Projected';
     }[] = [];
 
     if (useSavedRecords && hasSavedRecords) {
       const validActuals = cgpaSummary.semesterSummaries.filter(
-        (s) => s.cumulativeCgpa !== null && !s.hasErrors && s.applicableCredits > 0
+        (s) => !s.skippedDuplicate && s.cumulativeCgpa !== null && !s.hasErrors && s.applicableCredits > 0
       );
       validActuals.forEach((s, idx) => {
         const isLastActual = idx === validActuals.length - 1;
         points.push({
-          name: `Sem ${s.semesterNumber}`,
+          name: s.isCumulativeBaseline ? 'Prior' : `Sem ${s.semesterNumber}`,
           actualCgpa: Number(s.cumulativeCgpa!.toFixed(4)),
           projectedCgpa: isLastActual ? Number(s.cumulativeCgpa!.toFixed(4)) : null,
-          kind: 'Actual',
         });
       });
     } else if (Number.isFinite(effectiveCgpa) && effectiveCredits >= 0) {
@@ -142,7 +215,6 @@ export function TargetSimulatorPage() {
         name: 'Current',
         actualCgpa: Number(effectiveCgpa.toFixed(4)),
         projectedCgpa: Number(effectiveCgpa.toFixed(4)),
-        kind: 'Actual',
       });
     }
 
@@ -151,7 +223,6 @@ export function TargetSimulatorPage() {
         name: `Sem ${p.semesterNumber} (P)`,
         actualCgpa: null,
         projectedCgpa: Number(p.projectedCgpa.toFixed(4)),
-        kind: 'Projected',
       });
     });
 
@@ -176,7 +247,7 @@ export function TargetSimulatorPage() {
             Target CGPA Simulator
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Projections are clearly separated from your actual academic records.
+            Mathematical projections for upcoming semesters — clearly separated from actual records.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={loadWorkedExample}>
@@ -186,8 +257,8 @@ export function TargetSimulatorPage() {
 
       {/* Input Grid + Key Result */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left: Simulation Inputs */}
-        <section className="lg:col-span-5 rounded-lg border border-line bg-surface p-5 sm:p-6 space-y-5">
+        {/* Left: Baseline Inputs */}
+        <section className="lg:col-span-5 rounded-lg border border-line bg-surface p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-ink">Baseline parameters</h2>
             {hasSavedRecords && (
@@ -205,7 +276,7 @@ export function TargetSimulatorPage() {
                   type="button"
                   onClick={() => {
                     setUseSavedRecords(false);
-                    setCustomCgpa(Number(cgpaSummary.cgpa!.toFixed(2)));
+                    setCustomCgpa(Number(cgpaSummary.cgpa!.toFixed(4)));
                     setCustomCredits(cgpaSummary.totalApplicableCredits);
                   }}
                   className={`px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer ${
@@ -218,7 +289,7 @@ export function TargetSimulatorPage() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label htmlFor="sim-current-cgpa" className="block text-xs font-medium text-ink-secondary mb-1.5">
                 Current CGPA
@@ -230,8 +301,12 @@ export function TargetSimulatorPage() {
                 max={maxGp}
                 step={0.01}
                 disabled={useSavedRecords && hasSavedRecords}
-                value={useSavedRecords && hasSavedRecords ? Number(cgpaSummary.cgpa!.toFixed(precision)) : customCgpa}
-                onChange={(e) => setCustomCgpa(Number(e.target.value))}
+                value={
+                  useSavedRecords && hasSavedRecords
+                    ? Number(cgpaSummary.cgpa!.toFixed(precision))
+                    : customCgpa
+                }
+                onChange={(e) => setCustomCgpa(parseFinite(e.target.value, 0))}
                 className="font-mono tabular-nums"
               />
             </div>
@@ -243,20 +318,24 @@ export function TargetSimulatorPage() {
                 id="sim-completed-credits"
                 type="number"
                 min={0}
-                max={300}
+                max={400}
                 step={0.5}
                 disabled={useSavedRecords && hasSavedRecords}
-                value={useSavedRecords && hasSavedRecords ? cgpaSummary.totalApplicableCredits : customCredits}
-                onChange={(e) => setCustomCredits(Number(e.target.value))}
+                value={
+                  useSavedRecords && hasSavedRecords
+                    ? cgpaSummary.totalApplicableCredits
+                    : customCredits
+                }
+                onChange={(e) => setCustomCredits(Math.max(0, parseFinite(e.target.value, 0)))}
                 className="font-mono tabular-nums"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label htmlFor="sim-target-cgpa" className="block text-xs font-medium text-ink-secondary mb-1.5">
-                Desired graduation CGPA
+                Desired CGPA
               </label>
               <Input
                 id="sim-target-cgpa"
@@ -265,7 +344,7 @@ export function TargetSimulatorPage() {
                 max={maxGp}
                 step={0.01}
                 value={targetCgpa}
-                onChange={(e) => setTargetCgpa(Number(e.target.value))}
+                onChange={(e) => setTargetCgpa(parseFinite(e.target.value, 0))}
                 className="font-mono tabular-nums"
               />
             </div>
@@ -276,7 +355,7 @@ export function TargetSimulatorPage() {
               <Input
                 id="sim-sem-count"
                 type="number"
-                min={1}
+                min={0}
                 max={10}
                 step={1}
                 value={remainingSemesters.length}
@@ -286,30 +365,65 @@ export function TargetSimulatorPage() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-line">
-            <div className="text-xs font-medium text-ink-secondary mb-2.5">
-              Apply scenario preset
+          {isEstimatedBaseline && (
+            <p className="text-[11.5px] text-warning leading-snug">
+              Note: Baseline uses a rounded CGPA/summary value. Exact subject-level points may shift required SGPA slightly.
+            </p>
+          )}
+
+          {/* Adjustable Mathematical Scenarios */}
+          <div className="pt-3 border-t border-line space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-ink-secondary">
+                Mathematical scenarios
+              </span>
+              <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                Offset: {formatDelta(scenarioOffset, 2)}
+              </span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { key: 'realistic' as const, data: sim.scenarios.realistic },
-                { key: 'optimistic' as const, data: sim.scenarios.optimistic },
-                { key: 'maximum' as const, data: sim.scenarios.maximum },
-              ].map(({ key, data }) => (
+
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                aria-label="Adjust scenario SGPA offset"
+                className="gradelab-slider"
+                min={-1}
+                max={1}
+                step={0.05}
+                value={scenarioOffset}
+                onChange={(e) => setScenarioOffset(Number(e.target.value))}
+              />
+              {Math.abs(scenarioOffset) > 1e-6 && (
                 <button
-                  key={key}
                   type="button"
-                  disabled={!sim.isValid}
-                  onClick={() => applyUniformSgpa(data.averageSgpa, data.label)}
-                  className="rounded-md border border-line bg-canvas px-3 py-2 text-left hover:border-accent hover:bg-accent-soft/40 transition-colors cursor-pointer disabled:opacity-50"
+                  onClick={() => setScenarioOffset(0)}
+                  className="text-[11px] text-accent hover:underline shrink-0 cursor-pointer"
                 >
-                  <div className="text-xs font-medium text-ink">{data.label}</div>
-                  <div className="mt-0.5 font-mono text-xs text-ink-secondary tabular-nums">
-                    {formatScore(data.averageSgpa, 2)} → {formatScore(data.finalCgpa, precision)}
+                  Reset
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {adjustedScenarios.map((sc) => (
+                <button
+                  key={sc.key}
+                  type="button"
+                  disabled={!sim.isValid || sim.remainingCredits <= 0}
+                  onClick={() => applyUniformSgpa(sc.averageSgpa, sc.label)}
+                  title={sc.description}
+                  className="rounded-md border border-line bg-canvas px-2.5 py-2 text-left hover:border-accent hover:bg-accent-soft/40 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <div className="text-xs font-medium text-ink">{sc.label}</div>
+                  <div className="mt-0.5 font-mono text-[11px] text-ink-secondary tabular-nums">
+                    {formatScore(sc.averageSgpa, 2)} → {formatScore(sc.finalCgpa, precision)}
                   </div>
                 </button>
               ))}
             </div>
+            <p className="text-[11px] text-ink-muted">
+              Click a preset to fill upcoming semesters. These are illustrative math scenarios, not predictions.
+            </p>
           </div>
         </section>
 
@@ -342,6 +456,12 @@ export function TargetSimulatorPage() {
                   Target already met
                 </span>
               )}
+              {sim.feasibility === 'completed' && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
+                  <Info className="h-3.5 w-3.5" />
+                  Degree completed (0 remaining credits)
+                </span>
+              )}
             </div>
 
             {!sim.isValid ? (
@@ -350,41 +470,66 @@ export function TargetSimulatorPage() {
               </div>
             ) : (
               <>
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-5 pb-5 border-b border-line">
+                <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 pb-5 border-b border-line">
                   <div>
-                    <div className="text-xs text-ink-muted">Required avg. SGPA</div>
+                    <div className="text-xs text-ink-muted">Req. avg. SGPA</div>
                     <div
-                      className={`mt-1 font-mono text-3xl font-semibold tracking-tight tabular-nums ${
+                      className={`mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${
                         sim.feasibility === 'impossible' ? 'text-danger' : 'text-ink'
                       }`}
                     >
                       {formatScore(sim.requiredAverageSgpa, precision)}
                     </div>
-                    <div className="mt-1 text-xs text-ink-muted tabular-nums">
-                      across {formatCredits(sim.remainingCredits)} credits
+                    <div className="mt-1 text-[11px] text-ink-muted tabular-nums">
+                      {sim.remainingCredits > 0
+                        ? `over ${formatCredits(sim.remainingCredits)} cr`
+                        : 'no terms left'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-ink-muted">Max achievable CGPA</div>
-                    <div className="mt-1 font-mono text-3xl font-semibold tracking-tight text-ink tabular-nums">
+                    <div className="text-xs text-ink-muted">Max achievable</div>
+                    <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-ink tabular-nums">
                       {formatScore(sim.maxAchievableCgpa, precision)}
                     </div>
-                    <div className="mt-1 text-xs text-ink-muted tabular-nums">
-                      if all future SGPAs = {maxGp}.00
+                    <div className="mt-1 text-[11px] text-ink-muted tabular-nums">
+                      {sim.remainingCredits > 0 ? `if all = ${maxGp}.00` : 'final CGPA'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-ink-muted">Your plan’s final CGPA</div>
-                    <div className="mt-1 font-mono text-3xl font-semibold tracking-tight text-accent tabular-nums">
+                    <div className="text-xs text-ink-muted">Final projected</div>
+                    <div className="mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-accent tabular-nums">
                       {formatScore(sim.plannedFinalCgpa, precision)}
                     </div>
-                    <div className="mt-1 text-xs text-ink-muted tabular-nums">
+                    <div className="mt-1 text-[11px] text-ink-muted tabular-nums">
                       from sliders below
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-ink-muted">vs. target</div>
+                    <div
+                      className={`mt-1 font-mono text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${
+                        sim.differenceFromTarget !== null && sim.differenceFromTarget >= -1e-9
+                          ? 'text-positive'
+                          : 'text-warning'
+                      }`}
+                    >
+                      {formatDelta(sim.differenceFromTarget, precision)}
+                    </div>
+                    <div className="mt-1 text-[11px] text-ink-muted tabular-nums">
+                      goal {formatScore(targetCgpa, precision)}
                     </div>
                   </div>
                 </div>
 
-                {sim.feasibility === 'impossible' && sim.shortfallFromTarget !== null && (
+                {sim.feasibility === 'completed' ? (
+                  <p className="mt-4 text-xs text-ink-secondary leading-relaxed">
+                    With zero remaining credits, your final cumulative CGPA is locked at{' '}
+                    <span className="font-mono font-semibold text-ink tabular-nums">
+                      {formatScore(sim.plannedFinalCgpa, precision)}
+                    </span>{' '}
+                    ({sim.differenceFromTarget !== null && sim.differenceFromTarget >= -1e-9 ? 'target met' : `${formatScore(sim.shortfallFromTarget, precision)} below target`}).
+                  </p>
+                ) : sim.feasibility === 'impossible' && sim.shortfallFromTarget !== null ? (
                   <p className="mt-4 text-xs text-danger leading-relaxed">
                     Even scoring {maxGp}.00 in all {formatCredits(sim.remainingCredits)} remaining credits yields a maximum CGPA of{' '}
                     <span className="font-mono font-semibold tabular-nums">
@@ -393,15 +538,25 @@ export function TargetSimulatorPage() {
                     ({formatScore(sim.shortfallFromTarget, precision)} below your target of{' '}
                     {formatScore(targetCgpa, precision)}).
                   </p>
-                )}
+                ) : sim.feasibility === 'already_achieved' ? (
+                  <p className="mt-4 text-xs text-positive leading-relaxed">
+                    Your accumulated credit points already meet your target even with 0.00 in remaining credits (minimum possible final CGPA:{' '}
+                    <span className="font-mono font-semibold tabular-nums">
+                      {formatScore(sim.minAchievableCgpa, precision)}
+                    </span>
+                    ).
+                  </p>
+                ) : null}
 
-                <div className="mt-4 rounded-md bg-subtle px-3.5 py-2.5 text-xs text-ink-secondary font-mono tabular-nums leading-relaxed">
-                  <div className="flex items-center gap-1.5 font-sans font-medium text-ink mb-1">
-                    <Info className="h-3.5 w-3.5 text-ink-muted" />
-                    Exact formula breakdown
+                {sim.remainingCredits > 0 && (
+                  <div className="mt-4 rounded-md bg-subtle px-3.5 py-2.5 text-xs text-ink-secondary font-mono tabular-nums leading-relaxed break-words">
+                    <div className="flex items-center gap-1.5 font-sans font-medium text-ink mb-1">
+                      <Info className="h-3.5 w-3.5 text-ink-muted shrink-0" />
+                      Exact formula breakdown
+                    </div>
+                    Required SGPA = ({formatScore(targetCgpa, 2)} × {formatCredits(sim.totalProjectedCredits)} − {formatScore(sim.existingWeightedPoints, 2)}) / {formatCredits(sim.remainingCredits)} = {formatScore(sim.requiredAverageSgpa, 4)}
                   </div>
-                  Required SGPA = ({formatScore(targetCgpa, 2)} × {formatCredits(sim.totalProjectedCredits)} − {formatScore(sim.existingWeightedPoints, 2)}) / {formatCredits(sim.remainingCredits)} = {formatScore(sim.requiredAverageSgpa, 4)}
-                </div>
+                )}
               </>
             )}
           </div>
@@ -417,7 +572,7 @@ export function TargetSimulatorPage() {
                 CGPA Trajectory: Actual vs Projected
               </h2>
               <p className="text-xs text-ink-muted mt-0.5">
-                Solid line represents recorded semesters; dashed line represents simulated future semesters.
+                Solid line represents recorded terms; dashed line represents simulated future terms.
               </p>
             </div>
             <div className="flex items-center gap-4 text-xs text-ink-secondary">
@@ -467,7 +622,8 @@ export function TargetSimulatorPage() {
                   strokeDasharray="4 4"
                   label={{
                     value: `Target ${formatScore(targetCgpa, 2)}`,
-                    position: 'insideTopRight',
+                    position: 'insideBottomRight',
+                    dy: -3,
                     fill: 'var(--status-positive)',
                     fontSize: 11,
                   }}
@@ -496,105 +652,117 @@ export function TargetSimulatorPage() {
       )}
 
       {/* Individual Future Semester Adjustment Table */}
-      <section className="rounded-lg border border-line bg-surface overflow-hidden">
-        <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink">
-            Future semester projections
-          </h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!sim.isValid || sim.feasibility === 'impossible' || sim.requiredAverageSgpa === null}
-            onClick={() => {
-              if (sim.requiredAverageSgpa !== null) {
-                applyUniformSgpa(
-                  Math.max(0, Math.min(maxGp, sim.requiredAverageSgpa)),
-                  'Exact target'
-                );
+      {remainingSemesters.length > 0 && (
+        <section className="rounded-lg border border-line bg-surface overflow-hidden">
+          <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink">
+              Future semester projections
+            </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={
+                !sim.isValid ||
+                sim.feasibility === 'impossible' ||
+                sim.feasibility === 'completed' ||
+                sim.requiredAverageSgpa === null
               }
-            }}
-          >
-            Fill required average SGPA
-          </Button>
-        </div>
+              onClick={() => {
+                if (sim.requiredAverageSgpa !== null) {
+                  applyUniformSgpa(
+                    Math.max(0, Math.min(maxGp, sim.requiredAverageSgpa)),
+                    'Exact target'
+                  );
+                }
+              }}
+            >
+              Fill required average SGPA
+            </Button>
+          </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-sm">
-            <thead>
-              <tr className="border-b border-line bg-subtle/60 text-left text-xs font-medium text-ink-muted">
-                <th className="py-2.5 pl-4 pr-2 w-[16%]">Projected term</th>
-                <th className="py-2.5 px-2 w-[16%] text-right">Expected credits</th>
-                <th className="py-2.5 px-4 w-[36%]">Planned SGPA</th>
-                <th className="py-2.5 px-2 w-[16%] text-right">Cum. credits</th>
-                <th className="py-2.5 pl-2 pr-4 w-[16%] text-right">Projected CGPA</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {remainingSemesters.map((sem, idx) => {
-                const proj = sim.projectedSeries[idx];
-                return (
-                  <tr key={idx}>
-                    <td className="py-3 pl-4 pr-2 font-medium text-ink">
-                      Semester {sem.semesterNumber}
-                      <span className="ml-1.5 text-xs font-normal text-ink-muted">(Projected)</span>
-                    </td>
-                    <td className="py-3 px-2 text-right">
-                      <Input
-                        aria-label={`Semester ${sem.semesterNumber} expected credits`}
-                        type="number"
-                        min={0}
-                        max={60}
-                        step={0.5}
-                        value={sem.credits}
-                        onChange={(e) =>
-                          updateFutureSem(idx, { credits: Math.max(0, Number(e.target.value)) })
-                        }
-                        className="h-8 w-20 ml-auto font-mono text-right tabular-nums text-sm"
-                      />
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-3">
-                        <input
-                          aria-label={`Semester ${sem.semesterNumber} planned SGPA slider`}
-                          type="range"
-                          className="gradelab-slider"
-                          min={0}
-                          max={maxGp}
-                          step={0.05}
-                          value={sem.plannedSgpa}
-                          onChange={(e) =>
-                            updateFutureSem(idx, { plannedSgpa: Number(e.target.value) })
-                          }
-                        />
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-sm">
+              <thead>
+                <tr className="border-b border-line bg-subtle/60 text-left text-xs font-medium text-ink-muted">
+                  <th className="py-2.5 pl-4 pr-2 w-[18%]">Projected term</th>
+                  <th className="py-2.5 px-2 w-[16%] text-right">Expected credits</th>
+                  <th className="py-2.5 px-4 w-[34%]">Planned SGPA</th>
+                  <th className="py-2.5 px-2 w-[16%] text-right">Cum. credits</th>
+                  <th className="py-2.5 pl-2 pr-4 w-[16%] text-right">Projected CGPA</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {remainingSemesters.map((sem, idx) => {
+                  const proj = sim.projectedSeries[idx];
+                  return (
+                    <tr key={idx}>
+                      <td className="py-3 pl-4 pr-2 font-medium text-ink">
+                        Semester {sem.semesterNumber}
+                        <span className="ml-1.5 text-xs font-normal text-ink-muted">(P)</span>
+                      </td>
+                      <td className="py-3 px-2 text-right">
                         <Input
-                          aria-label={`Semester ${sem.semesterNumber} planned SGPA`}
+                          aria-label={`Semester ${sem.semesterNumber} expected credits`}
                           type="number"
                           min={0}
-                          max={maxGp}
-                          step={0.01}
-                          value={sem.plannedSgpa}
+                          max={60}
+                          step={0.5}
+                          value={sem.credits}
                           onChange={(e) =>
                             updateFutureSem(idx, {
-                              plannedSgpa: Math.min(maxGp, Math.max(0, Number(e.target.value))),
+                              credits: Math.max(0, parseFinite(e.target.value, 0)),
                             })
                           }
-                          className="h-8 w-20 shrink-0 font-mono text-right tabular-nums text-sm"
+                          className="h-8 w-20 ml-auto font-mono text-right tabular-nums text-sm"
                         />
-                      </div>
-                    </td>
-                    <td className="py-3 px-2 text-right font-mono text-ink-secondary tabular-nums">
-                      {proj ? formatCredits(proj.cumulativeCredits) : '—'}
-                    </td>
-                    <td className="py-3 pl-2 pr-4 text-right font-mono font-semibold text-accent tabular-nums">
-                      {proj ? formatScore(proj.projectedCgpa, precision) : '—'}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-3">
+                          <input
+                            aria-label={`Semester ${sem.semesterNumber} planned SGPA slider`}
+                            type="range"
+                            className="gradelab-slider"
+                            min={0}
+                            max={maxGp}
+                            step={0.05}
+                            value={sem.plannedSgpa}
+                            onChange={(e) =>
+                              updateFutureSem(idx, { plannedSgpa: Number(e.target.value) })
+                            }
+                          />
+                          <Input
+                            aria-label={`Semester ${sem.semesterNumber} planned SGPA`}
+                            type="number"
+                            min={0}
+                            max={maxGp}
+                            step={0.01}
+                            value={sem.plannedSgpa}
+                            onChange={(e) =>
+                              updateFutureSem(idx, {
+                                plannedSgpa: Math.min(
+                                  maxGp,
+                                  Math.max(0, parseFinite(e.target.value, 0))
+                                ),
+                              })
+                            }
+                            className="h-8 w-20 shrink-0 font-mono text-right tabular-nums text-sm"
+                          />
+                        </div>
+                      </td>
+                      <td className="py-3 px-2 text-right font-mono text-ink-secondary tabular-nums">
+                        {proj ? formatCredits(proj.cumulativeCredits) : '—'}
+                      </td>
+                      <td className="py-3 pl-2 pr-4 text-right font-mono font-semibold text-accent tabular-nums">
+                        {proj ? formatScore(proj.projectedCgpa, precision) : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

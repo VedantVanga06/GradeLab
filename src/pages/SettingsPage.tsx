@@ -1,10 +1,10 @@
 import * as React from 'react';
-import { Monitor, Moon, Plus, Sun, Trash2 } from 'lucide-react';
+import { ExternalLink, Monitor, Moon, Plus, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { Button } from '@/src/components/ui/button';
 import { Input, Select, Switch } from '@/src/components/ui/controls';
 import { useGradeLab } from '@/src/context/GradeLabContext';
-import { POLICY_PRESETS } from '@/src/lib/constants';
+import { APP_VERSION, GITHUB_URL, POLICY_PRESETS } from '@/src/lib/constants';
 import { GradeScaleEntry, ThemeMode } from '@/src/lib/types';
 import { createId } from '@/src/lib/utils';
 
@@ -149,11 +149,13 @@ export function SettingsPage() {
                 max={policy.maxGradePoint}
                 step={0.05}
                 value={settings.targetCgpa}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (!Number.isFinite(n)) return;
                   updateSettings({
-                    targetCgpa: Math.min(policy.maxGradePoint, Math.max(0, Number(e.target.value))),
-                  })
-                }
+                    targetCgpa: Math.min(policy.maxGradePoint, Math.max(0, n)),
+                  });
+                }}
                 className="font-mono tabular-nums"
               />
             </div>
@@ -168,11 +170,13 @@ export function SettingsPage() {
                 max={400}
                 step={1}
                 value={settings.totalProgramCredits}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (!Number.isFinite(n)) return;
                   updateSettings({
-                    totalProgramCredits: Math.max(1, Number(e.target.value)),
-                  })
-                }
+                    totalProgramCredits: Math.min(400, Math.max(1, n)),
+                  });
+                }}
                 className="font-mono tabular-nums"
               />
             </div>
@@ -403,6 +407,36 @@ export function SettingsPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      {/* About GradeLab & Privacy */}
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-6 border-b border-line pb-8">
+        <div className="md:col-span-4">
+          <h2 className="text-sm font-semibold text-ink">About GradeLab</h2>
+          <p className="mt-1 text-xs text-ink-secondary leading-relaxed">
+            Version {APP_VERSION} · Local-first academic performance planner.
+          </p>
+        </div>
+        <div className="md:col-span-8 rounded-lg border border-line bg-surface p-4 sm:p-5 space-y-3 text-xs text-ink-secondary leading-relaxed">
+          <div className="flex items-start gap-2">
+            <ShieldCheck className="h-4 w-4 text-positive shrink-0 mt-0.5" />
+            <p>
+              <strong className="font-medium text-ink">Privacy model:</strong> All academic records stay exclusively in this browser’s localStorage. There are no accounts, no analytics trackers, and no cross-device sync. Clearing browser data removes stored records — export JSON backups regularly from Academic Records.
+            </p>
+          </div>
+          <p>
+            <strong className="font-medium text-ink">Methodology & limitations:</strong> SGPA, CGPA, and target projections use standard credit-weighted formulas with full intermediate precision. Grading templates are editable generic starting points and are not officially verified for any specific university.
+          </p>
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-medium text-accent hover:underline"
+          >
+            View source on GitHub
+            <ExternalLink className="h-3 w-3" />
+          </a>
         </div>
       </section>
 

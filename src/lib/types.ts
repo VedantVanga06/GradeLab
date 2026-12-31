@@ -65,6 +65,11 @@ export interface SemesterRecord {
   subjects: Subject[];
   manualSgpa?: number;
   manualCredits?: number;
+  /**
+   * True when this summary record represents a student's combined prior
+   * cumulative CGPA and completed credits entered during quick onboarding.
+   */
+  isCumulativeBaseline?: boolean;
   updatedAt: string;
 }
 
@@ -124,6 +129,8 @@ export interface SemesterSummaryCalculation {
   semesterNumber: number;
   label: string;
   entryMode: 'detailed' | 'summary';
+  isCumulativeBaseline?: boolean;
+  skippedDuplicate?: boolean;
   sgpa: number | null;
   applicableCredits: number;
   earnedCredits: number;
@@ -144,6 +151,7 @@ export interface CgpaCalculationResult {
   includedSemesterCount: number;
   hasApproximateSemesters: boolean;
   approximateSemesterNumbers: number[];
+  duplicateSemesterNumbers: number[];
   hasUnequalCredits: boolean;
   semesterSummaries: SemesterSummaryCalculation[];
   warnings: string[];
@@ -179,7 +187,15 @@ export type TargetFeasibility =
   | 'already_achieved'
   | 'exact_maximum'
   | 'impossible'
+  | 'completed'
   | 'invalid';
+
+export interface TargetScenarioSummary {
+  label: string;
+  description: string;
+  averageSgpa: number;
+  finalCgpa: number | null;
+}
 
 export interface TargetSimulationResult {
   isValid: boolean;
@@ -192,12 +208,13 @@ export interface TargetSimulationResult {
   maxAchievableCgpa: number | null;
   minAchievableCgpa: number | null;
   shortfallFromTarget: number | null;
+  differenceFromTarget: number | null;
   plannedFinalCgpa: number | null;
   projectedSeries: ProjectedSemesterPoint[];
   scenarios: {
-    realistic: { label: string; averageSgpa: number; finalCgpa: number | null };
-    optimistic: { label: string; averageSgpa: number; finalCgpa: number | null };
-    maximum: { label: string; averageSgpa: number; finalCgpa: number | null };
+    conservative: TargetScenarioSummary;
+    balanced: TargetScenarioSummary;
+    ambitious: TargetScenarioSummary;
   };
 }
 
@@ -206,6 +223,8 @@ export interface SubjectImpactRow {
   name: string;
   code?: string;
   credits: number;
+  creditSharePct: number;
+  isHighCredit: boolean;
   currentPoint: number | null;
   simulatedPoint: number | null;
   currentLetter: string;
@@ -226,6 +245,7 @@ export interface WhatIfResult {
   currentCgpa: number | null;
   simulatedCgpa: number | null;
   cgpaDelta: number | null;
+  hasApproximateHistory: boolean;
   impacts: SubjectImpactRow[];
   highestLeverageSubjectId: string | null;
 }

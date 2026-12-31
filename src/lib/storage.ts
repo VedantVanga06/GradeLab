@@ -3,6 +3,7 @@ import {
   createDefaultSettings,
   createEmptyState,
   createInitialDraftSgpa,
+  DEMO_SESSION_KEY,
   STORAGE_KEY,
 } from './constants';
 import {
@@ -110,8 +111,10 @@ function validateSemester(raw: unknown, idx: number): { semester?: SemesterRecor
   if (!isPlainObject(raw)) {
     return { errors: [`${labelPrefix} must be an object.`] };
   }
-  if (!isFiniteNumber(raw.semesterNumber) || raw.semesterNumber < 1 || raw.semesterNumber > 20) {
-    errors.push(`${labelPrefix}: semesterNumber must be between 1 and 20.`);
+  const isCumulativeBaseline = Boolean(raw.isCumulativeBaseline);
+  const minSemNum = isCumulativeBaseline ? 0 : 1;
+  if (!isFiniteNumber(raw.semesterNumber) || raw.semesterNumber < minSemNum || raw.semesterNumber > 20) {
+    errors.push(`${labelPrefix}: semesterNumber must be between ${minSemNum} and 20.`);
   }
   const entryMode = raw.entryMode === 'summary' ? 'summary' : raw.entryMode === 'detailed' ? 'detailed' : null;
   if (!entryMode) {
@@ -133,7 +136,11 @@ function validateSemester(raw: unknown, idx: number): { semester?: SemesterRecor
   }
 
   if (entryMode === 'summary') {
-    if (raw.manualCredits !== undefined && (!isFiniteNumber(raw.manualCredits) || raw.manualCredits < 0 || raw.manualCredits > 100)) {
+    const maxManualCredits = isCumulativeBaseline ? 400 : 100;
+    if (
+      raw.manualCredits !== undefined &&
+      (!isFiniteNumber(raw.manualCredits) || raw.manualCredits < 0 || raw.manualCredits > maxManualCredits)
+    ) {
       errors.push(`${labelPrefix}: Invalid manualCredits value.`);
     }
     if (raw.manualSgpa !== undefined && (!isFiniteNumber(raw.manualSgpa) || raw.manualSgpa < 0 || raw.manualSgpa > 100)) {
@@ -152,12 +159,15 @@ function validateSemester(raw: unknown, idx: number): { semester?: SemesterRecor
       label:
         typeof raw.label === 'string' && raw.label.trim()
           ? raw.label.trim()
+          : isCumulativeBaseline
+          ? 'Prior Semesters (Baseline)'
           : `Semester ${Math.round(raw.semesterNumber as number)}`,
       academicTerm: typeof raw.academicTerm === 'string' ? raw.academicTerm : undefined,
       entryMode: entryMode!,
       subjects,
       manualSgpa: isFiniteNumber(raw.manualSgpa) ? raw.manualSgpa : undefined,
       manualCredits: isFiniteNumber(raw.manualCredits) ? raw.manualCredits : undefined,
+      isCumulativeBaseline: isCumulativeBaseline || undefined,
       updatedAt:
         typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
     },
@@ -516,4 +526,82 @@ export function exportRecordsAsJson(state: GradeLabState): string {
     schemaVersion: SCHEMA_VERSION,
   };
   return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Isolated demo session storage (sessionStorage only).
+ * Real user records in localStorage are never read or overwritten by demo actions.
+ */
+export function loadDemoStateFromSession(
+  storage?: Pick<Storage, 'getItem'>
+): GradeLabState | null {
+  let targetStorage = storage;
+  if (!targetStorage) {
+    if (typeof window === 'undefined') return null;
+    try {
+      targetStorage = window.sessionStorage;
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const raw = targetStorage.getItem(DEMO_SESSION_KEY);
+    if (!raw) return null;
+    const validation = validateImportedJson(raw);
+    if (!validation.valid || !validation.data) return null;
+    return { ...validation.data, isSampleData: true };
+  } catch {
+    return null;
+  }
+}
+
+export function saveDemoStateToSession(
+  state: GradeLabState,
+  storage?: Pick<Storage, 'setItem'>
+): void {
+  let targetStorage = storage;
+  if (!targetStorage) {
+    if (typeof window === 'undefined') return;
+    try {
+      targetStorage = window.sessionStorage;
+    } catch {
+      return;
+    }
+  }
+  try {
+    targetStorage.setItem(
+      DEMO_SESSION_KEY,
+      JSON.stringify({ ...state, isSampleData: true, schemaVersion: SCHEMA_VERSION })
+    );
+  } catch {
+    // Non-fatal: demo continues in memory
+  }
+}
+
+export function clearDemoStateFromSession(
+  storage?: Pick<Storage, 'removeItem'>
+): void {
+  let targetStorage = storage;
+  if (!targetStorage) {
+    if (typeof window === 'undefined') return;
+    try {
+      targetStorage = window.sessionStorage;
+    } catch {
+      return;
+    }
+  }
+  try {
+    targetStorage.removeItem(DEMO_SESSION_KEY);
+  } catch {
+    // Ignore storage restriction errors
+  }
+}
+
+export function readRawLocalBackup(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }

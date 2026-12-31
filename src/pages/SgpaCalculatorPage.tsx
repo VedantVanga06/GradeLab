@@ -363,7 +363,8 @@ export function SgpaCalculatorPage() {
                           step={0.5}
                           value={Number.isFinite(subject.credits) ? subject.credits : ''}
                           onChange={(e) => {
-                            const val = e.target.value === '' ? 0 : Number(e.target.value);
+                            const raw = e.target.value;
+                            const val = raw === '' ? Number.NaN : Number(raw);
                             updateSubject(subject.id, { credits: val });
                           }}
                           className="h-8 font-mono text-right tabular-nums text-sm"

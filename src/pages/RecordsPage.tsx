@@ -136,9 +136,9 @@ export function RecordsPage() {
     <div className="space-y-6">
       {/* Print-Only Formal Summary Header */}
       <div className="print-only border-b border-line pb-4 mb-6">
-        <h1 className="text-xl font-bold text-ink">
+        <p className="text-xl font-bold text-ink">
           GradeLab — Academic Performance Summary
-        </h1>
+        </p>
         <p className="text-xs text-ink-secondary mt-1">
           Policy template: {policy.name} ({policy.maxGradePoint}-point scale) · Generated{' '}
           {new Date().toLocaleDateString()} · Cumulative CGPA:{' '}
@@ -211,6 +211,10 @@ export function RecordsPage() {
       )}
 
       {/* Records List */}
+      <div className="no-print rounded-md border border-line bg-subtle/60 px-4 py-2.5 text-xs text-ink-secondary">
+        Records are stored only in this browser and may be cleared if you erase browser data. Export a JSON backup regularly to keep a safe copy.
+      </div>
+
       {sortedSemesters.length === 0 ? (
         <section className="rounded-lg border border-line bg-surface p-10 text-center">
           <h2 className="text-base font-semibold text-ink">No saved semesters yet</h2>
@@ -267,9 +271,14 @@ export function RecordsPage() {
                       <div className="font-semibold text-sm text-ink">{sem.label}</div>
                       <div className="text-xs text-ink-muted mt-0.5">
                         {sem.academicTerm ? `${sem.academicTerm} · ` : ''}
-                        {isDetailed
+                        {sem.isCumulativeBaseline
+                          ? 'Cumulative baseline · Est.'
+                          : isDetailed
                           ? `${sem.subjects.length} subject${sem.subjects.length === 1 ? '' : 's'} · Exact`
-                          : 'Manual SGPA · Approx.'}
+                          : 'Manual SGPA · Est.'}
+                        {summary?.skippedDuplicate && (
+                          <span className="text-warning"> · Duplicate skipped from CGPA</span>
+                        )}
                       </div>
                     </div>
                   </button>

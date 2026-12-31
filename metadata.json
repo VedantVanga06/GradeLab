@@ -1,6 +1,5 @@
 {
   "name": "GradeLab — Academic Performance Planner",
-  "description": "Precision SGPA calculator, credit-weighted CGPA tracker, target simulator, and what-if grade analyzer for engineering students on a 10-point grading system.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "description": "Local-first SGPA calculator, credit-weighted CGPA tracker, target simulator, and what-if grade analyzer for college students on a configurable credit-based grading scale.",
+  "requestFramePermissions": []
 }

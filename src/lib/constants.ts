@@ -1,14 +1,22 @@
 import {
   AppSettings,
   DraftSgpaState,
+  FutureSemesterPlan,
   GradeLabState,
   GradeScaleEntry,
   GradingPolicy,
+  RouteId,
   SCHEMA_VERSION,
   SemesterRecord,
 } from './types';
 
+export const APP_VERSION = '1.1.0';
+export const PUBLIC_URL = 'https://grade-lab-three.vercel.app';
+export const GITHUB_URL = 'https://github.com/VedantVanga06/GradeLab';
+
 export const STORAGE_KEY = 'gradelab_state_v1';
+export const DEMO_SESSION_KEY = 'gradelab_demo_session_v1';
+export const WALKTHROUGH_DISMISSED_KEY = 'gradelab_walkthrough_dismissed_v1';
 
 export const DEFAULT_GRADE_SCALE: GradeScaleEntry[] = [
   { id: 'g-o', letter: 'O', points: 10, label: 'Outstanding', isPassing: true },
@@ -139,79 +147,193 @@ export function createEmptyState(): GradeLabState {
   };
 }
 
+export const DEMO_REMAINING_SEMESTERS: FutureSemesterPlan[] = [
+  { semesterNumber: 6, credits: 20, plannedSgpa: 9.4 },
+  { semesterNumber: 7, credits: 20, plannedSgpa: 9.6 },
+  { semesterNumber: 8, credits: 16, plannedSgpa: 9.8 },
+];
+
+export const DEMO_TARGET_CGPA = 9.3;
+
+export const DEMO_PROFILE_SUMMARY = {
+  label: 'Fictional B.Tech Student',
+  completedSemesters: 5,
+  upcomingSemesters: 3,
+  remainingCredits: [20, 20, 16] as const,
+  targetCgpa: DEMO_TARGET_CGPA,
+};
+
 /**
- * Explicitly labeled sample curriculum dataset — loaded ONLY when the user
- * clicks "Explore Sample Data". Never shown automatically as actual records.
+ * Isolated interactive demo dataset representing a fictional B.Tech student
+ * with 5 completed semesters and 3 upcoming semesters (total 160 credits):
+ *   Sem 1: 20 cr @ 9.20 (detailed exact: 184.0 pts + 0-credit non-credit course)
+ *   Sem 2: 22 cr @ 9.40 (summary: 206.8 pts — demonstrates rounded SGPA input)
+ *   Sem 3: 21 cr @ 9.10 (summary: 191.1 pts — demonstrates rounded SGPA input)
+ *   Sem 4: 21 cr @ 9.30 (summary: 195.3 pts — demonstrates rounded SGPA input)
+ *   Sem 5: 20 cr @ 8.60 (detailed exact: 172.0 pts + 2-credit audit course)
+ * Total completed: 104 cr, 949.2 pts -> CGPA = 949.2 / 104 = 9.1269... (9.13)
+ * Remaining: 20 + 20 + 16 = 56 cr -> Target 9.30 requires 9.6214... avg SGPA.
+ * Every displayed figure is calculated dynamically from these records.
  */
-export function createSampleSemesters(): SemesterRecord[] {
+export function createDemoSemesters(): SemesterRecord[] {
   const now = new Date().toISOString();
   return [
     {
-      id: 'sample-sem-1',
+      id: 'demo-sem-1',
       semesterNumber: 1,
       label: 'Semester 1',
-      academicTerm: 'Monsoon (Sample)',
+      academicTerm: 'Monsoon 2024 (Demo)',
       entryMode: 'detailed',
       updatedAt: now,
       subjects: [
-        { id: 's1-1', name: 'Engineering Mathematics I', code: 'MA101', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
-        { id: 's1-2', name: 'Engineering Physics', code: 'PH101', credits: 4, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
-        { id: 's1-3', name: 'Programming in C', code: 'CS101', credits: 4, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
-        { id: 's1-4', name: 'Basic Electrical Engineering', code: 'EE101', credits: 3, gradeMode: 'letter', letterGrade: 'B+', type: 'regular' },
-        { id: 's1-5', name: 'Engineering Graphics', code: 'ME102', credits: 3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
-        { id: 's1-6', name: 'Induction Workshop', code: 'HU100', credits: 0, gradeMode: 'letter', letterGrade: 'P', type: 'non-credit' },
+        { id: 'd1-1', name: 'Engineering Mathematics I', code: 'MA101', credits: 4, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },     // 40
+        { id: 'd1-2', name: 'Engineering Physics', code: 'PH101', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },          // 36
+        { id: 'd1-3', name: 'Programming in C', code: 'CS101', credits: 4, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },              // 40
+        { id: 'd1-4', name: 'Basic Electrical Engineering', code: 'EE101', credits: 3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },  // 24
+        { id: 'd1-5', name: 'Engineering Graphics', code: 'ME102', credits: 3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },          // 24
+        { id: 'd1-6', name: 'Communication Skills', code: 'HU101', credits: 2, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },          // 20 -> 184/20 = 9.20
+        { id: 'd1-7', name: 'Induction Workshop', code: 'HU100', credits: 0, gradeMode: 'letter', letterGrade: 'P', type: 'non-credit' },         // 0 cr non-credit
       ],
     },
     {
-      id: 'sample-sem-2',
+      id: 'demo-sem-2',
       semesterNumber: 2,
       label: 'Semester 2',
-      academicTerm: 'Spring (Sample)',
-      entryMode: 'detailed',
+      academicTerm: 'Spring 2025 (Demo)',
+      entryMode: 'summary',
+      manualCredits: 22,
+      manualSgpa: 9.4,
+      subjects: [],
       updatedAt: now,
-      subjects: [
-        { id: 's2-1', name: 'Engineering Mathematics II', code: 'MA102', credits: 4, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
-        { id: 's2-2', name: 'Data Structures', code: 'CS102', credits: 4, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
-        { id: 's2-3', name: 'Digital Logic Design', code: 'EC104', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
-        { id: 's2-4', name: 'Engineering Chemistry', code: 'CH101', credits: 3, gradeMode: 'letter', letterGrade: 'B+', type: 'regular' },
-        { id: 's2-5', name: 'Communication Skills', code: 'HU102', credits: 2, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
-        { id: 's2-6', name: 'Data Structures Lab', code: 'CS102L', credits: 2, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
-      ],
     },
     {
-      id: 'sample-sem-3',
+      id: 'demo-sem-3',
       semesterNumber: 3,
       label: 'Semester 3',
-      academicTerm: 'Monsoon (Sample)',
-      entryMode: 'detailed',
+      academicTerm: 'Monsoon 2025 (Demo)',
+      entryMode: 'summary',
+      manualCredits: 21,
+      manualSgpa: 9.1,
+      subjects: [],
       updatedAt: now,
-      subjects: [
-        { id: 's3-1', name: 'Discrete Mathematics', code: 'MA201', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
-        { id: 's3-2', name: 'Computer Organization', code: 'CS201', credits: 4, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
-        { id: 's3-3', name: 'Design & Analysis of Algorithms', code: 'CS202', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
-        { id: 's3-4', name: 'Database Management Systems', code: 'CS203', credits: 4, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
-        { id: 's3-5', name: 'Probability & Statistics', code: 'MA204', credits: 3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
-        { id: 's3-6', name: 'Environmental Studies', code: 'HU201', credits: 2, gradeMode: 'letter', letterGrade: 'P', type: 'audit' },
-      ],
     },
     {
-      id: 'sample-sem-4',
+      id: 'demo-sem-4',
       semesterNumber: 4,
       label: 'Semester 4',
-      academicTerm: 'Spring (Sample)',
+      academicTerm: 'Spring 2026 (Demo)',
+      entryMode: 'summary',
+      manualCredits: 21,
+      manualSgpa: 9.3,
+      subjects: [],
+      updatedAt: now,
+    },
+    {
+      id: 'demo-sem-5',
+      semesterNumber: 5,
+      label: 'Semester 5',
+      academicTerm: 'Monsoon 2026 (Demo)',
       entryMode: 'detailed',
       updatedAt: now,
       subjects: [
-        { id: 's4-1', name: 'Operating Systems', code: 'CS204', credits: 4, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
-        { id: 's4-2', name: 'Computer Networks', code: 'CS205', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
-        { id: 's4-3', name: 'Theory of Computation', code: 'CS206', credits: 4, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
-        { id: 's4-4', name: 'Software Engineering', code: 'CS207', credits: 3, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
-        { id: 's4-5', name: 'Microprocessors & Interfacing', code: 'EC208', credits: 3, gradeMode: 'letter', letterGrade: 'B+', type: 'regular' },
-        { id: 's4-6', name: 'Operating Systems Lab', code: 'CS204L', credits: 2, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
-        { id: 's4-7', name: 'Computer Networks Lab', code: 'CS205L', credits: 2, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
+        { id: 'd5-1', name: 'Machine Learning', code: 'CS301', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },             // 36
+        { id: 'd5-2', name: 'Compiler Design', code: 'CS302', credits: 4, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },               // 32
+        { id: 'd5-3', name: 'Computer Networks', code: 'CS303', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },            // 36
+        { id: 'd5-4', name: 'Software Engineering', code: 'CS304', credits: 3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },          // 24
+        { id: 'd5-5', name: 'Elective I: Cloud Systems', code: 'CS321', credits: 3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },     // 24
+        { id: 'd5-6', name: 'ML & Systems Lab', code: 'CS301L', credits: 2, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },             // 20 -> 172/20 = 8.60
+        { id: 'd5-7', name: 'Professional Ethics (Audit)', code: 'HU301', credits: 2, gradeMode: 'letter', letterGrade: 'P', type: 'audit' },     // excluded audit
       ],
     },
   ];
+}
+
+export function createDemoState(theme: AppSettings['theme'] = 'dark'): GradeLabState {
+  const settings = createDefaultSettings();
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    semesters: createDemoSemesters(),
+    draftSgpa: {
+      semesterNumber: 6,
+      label: 'Semester 6',
+      academicTerm: 'Spring 2027 (Planned)',
+      subjects: [
+        { id: 'd6-1', name: 'Distributed Systems', code: 'CS305', credits: 4, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
+        { id: 'd6-2', name: 'Information Security', code: 'CS306', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
+        { id: 'd6-3', name: 'Database Internals', code: 'CS307', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
+        { id: 'd6-4', name: 'Elective II: NLP', code: 'CS322', credits: 3, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
+        { id: 'd6-5', name: 'Engineering Economics', code: 'HU302', credits: 3, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
+        { id: 'd6-6', name: 'Distributed Systems Lab', code: 'CS305L', credits: 2, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
+      ],
+    },
+    settings: {
+      ...settings,
+      theme,
+      defaultSemesterCount: 8,
+      targetCgpa: DEMO_TARGET_CGPA,
+      totalProgramCredits: 160,
+    },
+    isSampleData: true,
+    lastUpdated: new Date().toISOString(),
+  };
+}
+
+export interface WalkthroughStep {
+  id: string;
+  route: RouteId;
+  title: string;
+  description: string;
+  tip: string;
+}
+
+export const WALKTHROUGH_STEPS: WalkthroughStep[] = [
+  {
+    id: 'overview',
+    route: 'dashboard',
+    title: 'Overview',
+    description:
+      'See your current CGPA, latest SGPA, completed vs remaining credits, and semester-by-semester trend at a glance.',
+    tip: 'Notice the small note when any semester uses a rounded SGPA instead of full subject grades.',
+  },
+  {
+    id: 'sgpa',
+    route: 'sgpa',
+    title: 'SGPA Calculator',
+    description:
+      'Enter courses with their credits and either letter grades or numeric grade points. Audit and non-credit courses follow your policy rules automatically.',
+    tip: 'Try changing a grade below — weighted points and SGPA update instantly without touching your real records.',
+  },
+  {
+    id: 'cgpa',
+    route: 'cgpa',
+    title: 'CGPA Calculator',
+    description:
+      'Combine all semesters using exact credit weighting. Mix detailed subject records with quick summary SGPAs when older mark sheets are not handy.',
+    tip: 'Compare credit-weighted CGPA against the simple unweighted average to see why unequal credits matter.',
+  },
+  {
+    id: 'target',
+    route: 'target',
+    title: 'Target Simulator',
+    description:
+      'Find out the exact average SGPA you need across remaining credits to hit your graduation goal, and test Conservative, Balanced, or Ambitious paths.',
+    tip: 'Drag the upcoming semester sliders to watch your projected CGPA trajectory move in real time.',
+  },
+  {
+    id: 'what-if',
+    route: 'what-if',
+    title: 'What-if Analysis',
+    description:
+      'Test hypothetical grade improvements on a completed or draft semester before saving anything. High-credit subjects with the largest impact are highlighted.',
+    tip: 'Nothing is overwritten until you explicitly click Apply to record.',
+  },
+];
+
+/**
+ * Legacy helper retained for compatibility — delegates to createDemoSemesters.
+ */
+export function createSampleSemesters(): SemesterRecord[] {
+  return createDemoSemesters();
 }
 
 export const WORKED_TARGET_EXAMPLE = {

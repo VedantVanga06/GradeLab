@@ -7,11 +7,23 @@ import {
   calculateWhatIf,
   formatScore,
 } from '../calculations';
-import { createEmptyState, POLICY_PRESETS, WORKED_TARGET_EXAMPLE } from '../constants';
 import {
+  createDemoState,
+  createEmptyState,
+  DEMO_REMAINING_SEMESTERS,
+  DEMO_SESSION_KEY,
+  DEMO_TARGET_CGPA,
+  POLICY_PRESETS,
+  STORAGE_KEY,
+  WORKED_TARGET_EXAMPLE,
+} from '../constants';
+import {
+  clearDemoStateFromSession,
   exportRecordsAsCsv,
   exportRecordsAsJson,
+  loadDemoStateFromSession,
   loadStateFromStorage,
+  saveDemoStateToSession,
   saveStateToStorage,
   validateImportedJson,
 } from '../storage';
@@ -69,13 +81,11 @@ describe('SGPA Calculator', () => {
       { id: '5', name: 'Non-credit Sports', credits: 1, gradeMode: 'letter', letterGrade: 'O', type: 'non-credit' },
     ];
 
-    // Default policy: failed included as 0, audit/excluded/non-credit excluded
     const resIncludeFail = calculateSgpa(subjects, basePolicy);
     assert.equal(resIncludeFail.applicableCredits, 8);
     assert.equal(resIncludeFail.earnedCredits, 4);
-    assertClose(resIncludeFail.sgpa, 36 / 8); // 4.50
+    assertClose(resIncludeFail.sgpa, 36 / 8);
 
-    // Alternative policy: exclude failed subjects from GPA denominator
     const excludeFailPolicy: GradingPolicy = {
       ...basePolicy,
       failedPolicy: 'exclude_from_gpa',
@@ -85,15 +95,16 @@ describe('SGPA Calculator', () => {
     assertClose(resExcludeFail.sgpa, 9.0);
   });
 
-  it('flags invalid credits, unknown letters, and grade points above maximum scale', () => {
+  it('flags invalid credits, NaN, unknown letters, and grade points above maximum scale', () => {
     const subjects: Subject[] = [
       { id: '1', name: 'Neg Credit', credits: -3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
       { id: '2', name: 'Over Max', credits: 3, gradeMode: 'numeric', numericGrade: 11, type: 'regular' },
       { id: '3', name: 'Bad Letter', credits: 3, gradeMode: 'letter', letterGrade: 'ZZ', type: 'regular' },
+      { id: '4', name: 'Blank Credits', credits: Number.NaN, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
     ];
     const result = calculateSgpa(subjects, basePolicy);
     assert.equal(result.hasErrors, true);
-    assert.equal(result.errorMessages.length, 3);
+    assert.equal(result.errorMessages.length, 4);
     assert.equal(result.sgpa, null);
   });
 });
@@ -107,7 +118,7 @@ describe('CGPA Calculator', () => {
         label: 'Semester 1',
         entryMode: 'detailed',
         subjects: [
-          { id: 's1', name: 'A', credits: 10, gradeMode: 'letter', letterGrade: 'O', type: 'regular' }, // 100
+          { id: 's1', name: 'A', credits: 10, gradeMode: 'letter', letterGrade: 'O', type: 'regular' },
         ],
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
@@ -117,7 +128,7 @@ describe('CGPA Calculator', () => {
         label: 'Semester 2',
         entryMode: 'detailed',
         subjects: [
-          { id: 's2', name: 'B', credits: 30, gradeMode: 'letter', letterGrade: 'A', type: 'regular' }, // 240
+          { id: 's2', name: 'B', credits: 30, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
         ],
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
@@ -127,7 +138,6 @@ describe('CGPA Calculator', () => {
     assert.equal(result.hasApproximateSemesters, false);
     assert.equal(result.totalApplicableCredits, 40);
     assertClose(result.totalWeightedPoints, 340);
-    // Weighted CGPA is 8.50, NOT the naive average (10 + 8) / 2 = 9.00
     assertClose(result.cgpa, 8.5);
     assertClose(result.naiveAverageSgpa, 9.0);
   });
@@ -140,10 +150,10 @@ describe('CGPA Calculator', () => {
         label: 'Semester 1',
         entryMode: 'detailed',
         subjects: [
-          { id: 'a', name: 'Course 1', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' }, // 36
-          { id: 'b', name: 'Course 2', credits: 3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' }, // 24 -> 60/7
+          { id: 'a', name: 'Course 1', credits: 4, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
+          { id: 'b', name: 'Course 2', credits: 3, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
         ],
-        manualSgpa: 8.0, // Should be ignored because entryMode is detailed with subjects
+        manualSgpa: 8.0,
         manualCredits: 20,
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
@@ -166,10 +176,118 @@ describe('CGPA Calculator', () => {
     assertClose(result.totalWeightedPoints, 60 + 20 * 9.25);
     assertClose(result.cgpa, (60 + 185) / 27);
   });
+
+  it('prevents double-counting duplicate semester numbers and prefers detailed records', () => {
+    const semesters: SemesterRecord[] = [
+      {
+        id: 'dup-summary',
+        semesterNumber: 1,
+        label: 'Semester 1 (Summary)',
+        entryMode: 'summary',
+        subjects: [],
+        manualCredits: 20,
+        manualSgpa: 8.0,
+        updatedAt: '2026-02-01T00:00:00.000Z',
+      },
+      {
+        id: 'dup-detailed',
+        semesterNumber: 1,
+        label: 'Semester 1 (Detailed)',
+        entryMode: 'detailed',
+        subjects: [
+          { id: 's1', name: 'Math', credits: 20, gradeMode: 'letter', letterGrade: 'A+', type: 'regular' },
+        ],
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    const result = calculateCgpa(semesters, basePolicy);
+    assert.deepEqual(result.duplicateSemesterNumbers, [1]);
+    assert.equal(result.includedSemesterCount, 1);
+    assert.equal(result.totalApplicableCredits, 20);
+    assertClose(result.cgpa, 9.0);
+    assert.equal(result.semesterSummaries.filter((s) => s.skippedDuplicate).length, 1);
+  });
+
+  it('combines a cumulative baseline with later detailed semesters accurately', () => {
+    const semesters: SemesterRecord[] = [
+      {
+        id: 'baseline-prior',
+        semesterNumber: 0,
+        label: 'Prior Semesters',
+        entryMode: 'summary',
+        isCumulativeBaseline: true,
+        subjects: [],
+        manualCredits: 80,
+        manualSgpa: 8.5, // 680
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'sem-5',
+        semesterNumber: 5,
+        label: 'Semester 5',
+        entryMode: 'detailed',
+        subjects: [
+          { id: 's5', name: 'Capstone', credits: 20, gradeMode: 'letter', letterGrade: 'O', type: 'regular' }, // 200
+        ],
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    const result = calculateCgpa(semesters, basePolicy);
+    assert.equal(result.hasApproximateSemesters, true);
+    assert.equal(result.totalApplicableCredits, 100);
+    assertClose(result.cgpa, 880 / 100);
+  });
+});
+
+describe('Interactive Demo Dataset Accuracy', () => {
+  it('computes exact values dynamically for the fictional B.Tech student', () => {
+    const demo = createDemoState('dark');
+    const cgpaRes = calculateCgpa(demo.semesters, demo.settings.policy);
+
+    assert.equal(demo.semesters.length, 5);
+    assert.equal(cgpaRes.totalApplicableCredits, 104); // 20 + 22 + 21 + 21 + 20
+    assert.equal(cgpaRes.totalEarnedCredits, 104);
+    assert.equal(cgpaRes.hasApproximateSemesters, true);
+    assert.deepEqual(cgpaRes.approximateSemesterNumbers, [2, 3, 4]);
+
+    // Verify each semester SGPA dynamically
+    const bySem = new Map(cgpaRes.semesterSummaries.map((s) => [s.semesterNumber, s]));
+    assertClose(bySem.get(1)!.sgpa, 9.2);
+    assertClose(bySem.get(2)!.sgpa, 9.4);
+    assertClose(bySem.get(3)!.sgpa, 9.1);
+    assertClose(bySem.get(4)!.sgpa, 9.3);
+    assertClose(bySem.get(5)!.sgpa, 8.6);
+    assert.equal(bySem.get(1)!.isApproximate, false);
+    assert.equal(bySem.get(5)!.isApproximate, false);
+
+    // 184 + 206.8 + 191.1 + 195.3 + 172 = 949.2
+    assertClose(cgpaRes.totalWeightedPoints, 949.2);
+    assertClose(cgpaRes.cgpa, 949.2 / 104);
+    assert.equal(formatScore(cgpaRes.cgpa, 2), '9.13');
+
+    // Target 9.30 across remaining 20 + 20 + 16 = 56 credits (160 total)
+    const sim = calculateTargetSimulation({
+      currentCgpa: cgpaRes.cgpa!,
+      completedCredits: cgpaRes.totalApplicableCredits,
+      remainingSemesters: DEMO_REMAINING_SEMESTERS,
+      targetCgpa: DEMO_TARGET_CGPA,
+      maxGradePoint: 10,
+    });
+    assert.equal(sim.isValid, true);
+    assert.equal(sim.feasibility, 'achievable');
+    assert.equal(sim.remainingCredits, 56);
+    assert.equal(sim.totalProjectedCredits, 160);
+    assertClose(sim.requiredAverageSgpa, (9.3 * 160 - 949.2) / 56);
+    assert.equal(formatScore(sim.requiredAverageSgpa, 2), '9.62');
+    assertClose(sim.maxAchievableCgpa, (949.2 + 560) / 160);
+    assert.equal(formatScore(sim.maxAchievableCgpa, 2), '9.43');
+  });
 });
 
 describe('Target CGPA Simulator', () => {
-  it('passes the required worked example (100 credits @ 9.12 + 60 remaining -> target 9.30 = 9.60)', () => {
+  it('passes the worked example (100 credits @ 9.12 + 60 remaining -> target 9.30 = 9.60)', () => {
     const res = calculateTargetSimulation({
       currentCgpa: WORKED_TARGET_EXAMPLE.currentCgpa,
       completedCredits: WORKED_TARGET_EXAMPLE.completedCredits,
@@ -185,33 +303,64 @@ describe('Target CGPA Simulator', () => {
     assertClose(res.requiredAverageSgpa, 9.6);
     assert.equal(formatScore(res.requiredAverageSgpa, 2), '9.60');
     assertClose(res.plannedFinalCgpa, 9.3);
+    assertClose(res.differenceFromTarget, 0);
+    assert.ok(res.scenarios.conservative.averageSgpa < res.scenarios.balanced.averageSgpa);
+    assert.ok(res.scenarios.balanced.averageSgpa < res.scenarios.ambitious.averageSgpa);
   });
 
-  it('identifies mathematically impossible targets accurately', () => {
-    const res = calculateTargetSimulation({
+  it('identifies mathematically impossible, exact maximum, and already achieved targets', () => {
+    const impossible = calculateTargetSimulation({
       currentCgpa: 7.5,
       completedCredits: 120,
       remainingSemesters: [{ semesterNumber: 7, credits: 20, plannedSgpa: 10 }],
       targetCgpa: 9.0,
       maxGradePoint: 10,
     });
-    assert.equal(res.isValid, true);
-    assert.equal(res.feasibility, 'impossible');
-    assert.ok((res.requiredAverageSgpa as number) > 10);
-    assertClose(res.maxAchievableCgpa, (900 + 200) / 140);
-    assertClose(res.shortfallFromTarget, 9.0 - 1100 / 140);
-  });
+    assert.equal(impossible.feasibility, 'impossible');
+    assertClose(impossible.maxAchievableCgpa, 1100 / 140);
+    assertClose(impossible.shortfallFromTarget, 9.0 - 1100 / 140);
 
-  it('rejects zero remaining credits and out-of-range inputs', () => {
-    const zeroRem = calculateTargetSimulation({
-      currentCgpa: 8.5,
+    const exactMax = calculateTargetSimulation({
+      currentCgpa: 8.0,
       completedCredits: 100,
-      remainingSemesters: [{ semesterNumber: 8, credits: 0, plannedSgpa: 9 }],
-      targetCgpa: 8.8,
+      remainingSemesters: [{ semesterNumber: 6, credits: 25, plannedSgpa: 10 }],
+      targetCgpa: 1050 / 125,
       maxGradePoint: 10,
     });
-    assert.equal(zeroRem.isValid, false);
-    assert.equal(zeroRem.feasibility, 'invalid');
+    assert.equal(exactMax.feasibility, 'exact_maximum');
+
+    const alreadyAchieved = calculateTargetSimulation({
+      currentCgpa: 9.5,
+      completedCredits: 100,
+      remainingSemesters: [{ semesterNumber: 8, credits: 20, plannedSgpa: 0 }],
+      targetCgpa: 7.0,
+      maxGradePoint: 10,
+    });
+    assert.equal(alreadyAchieved.feasibility, 'already_achieved');
+  });
+
+  it('handles completed degrees (0 remaining credits) and rejects invalid inputs', () => {
+    const completed = calculateTargetSimulation({
+      currentCgpa: 8.75,
+      completedCredits: 160,
+      remainingSemesters: [],
+      targetCgpa: 9.0,
+      maxGradePoint: 10,
+    });
+    assert.equal(completed.isValid, true);
+    assert.equal(completed.feasibility, 'completed');
+    assertClose(completed.plannedFinalCgpa, 8.75);
+    assertClose(completed.maxAchievableCgpa, 8.75);
+    assertClose(completed.differenceFromTarget, -0.25);
+
+    const noCreditsAtAll = calculateTargetSimulation({
+      currentCgpa: 0,
+      completedCredits: 0,
+      remainingSemesters: [{ semesterNumber: 1, credits: 0, plannedSgpa: 9 }],
+      targetCgpa: 8.5,
+      maxGradePoint: 10,
+    });
+    assert.equal(noCreditsAtAll.isValid, false);
 
     const badTarget = calculateTargetSimulation({
       currentCgpa: 8.5,
@@ -227,12 +376,12 @@ describe('Target CGPA Simulator', () => {
 describe('What-if Grade Analysis', () => {
   it('simulates hypothetical modifications without mutating actual records and finds top leverage subject', () => {
     const originals: Subject[] = [
-      { id: 'c1', name: 'Algorithms', credits: 4, gradeMode: 'letter', letterGrade: 'B+', type: 'regular' }, // 7 * 4 = 28 (gap 12)
-      { id: 'c2', name: 'Lab', credits: 2, gradeMode: 'letter', letterGrade: 'A', type: 'regular' }, // 8 * 2 = 16 (gap 4)
+      { id: 'c1', name: 'Algorithms', credits: 4, gradeMode: 'letter', letterGrade: 'B+', type: 'regular' },
+      { id: 'c2', name: 'Lab', credits: 2, gradeMode: 'letter', letterGrade: 'A', type: 'regular' },
     ];
     const snapshot = structuredClone(originals);
     const simulated: Subject[] = [
-      { ...originals[0], letterGrade: 'O' }, // +12 weighted points
+      { ...originals[0], letterGrade: 'O' },
       { ...originals[1] },
     ];
     const semesters: SemesterRecord[] = [
@@ -253,11 +402,38 @@ describe('What-if Grade Analysis', () => {
     assertClose(res.simulatedSgpa.sgpa, 56 / 6);
     assertClose(res.sgpaDelta, 2.0);
     assertClose(res.cgpaDelta, 2.0);
+    assertClose(res.impacts[0].creditSharePct, (4 / 6) * 100);
+    assert.equal(res.impacts[0].isHighCredit, true);
+  });
+
+  it('computes exact leave-one-out delta even when subject type changes GPA denominator', () => {
+    const originals: Subject[] = [
+      { id: 'c1', name: 'Core', credits: 4, gradeMode: 'letter', letterGrade: 'A', type: 'regular' }, // 32/4 = 8.0
+      { id: 'c2', name: 'Audit Elective', credits: 4, gradeMode: 'letter', letterGrade: 'O', type: 'audit' },
+    ];
+    const simulated: Subject[] = [
+      originals[0],
+      { ...originals[1], type: 'regular' }, // 72/8 = 9.0 -> delta is +1.0, NOT +10.0!
+    ];
+    const semesters: SemesterRecord[] = [
+      {
+        id: 'sem-1',
+        semesterNumber: 1,
+        label: 'Semester 1',
+        entryMode: 'detailed',
+        subjects: originals,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    const res = calculateWhatIf(semesters, 'sem-1', originals, simulated, basePolicy);
+    assertClose(res.sgpaDelta, 1.0);
+    assertClose(res.impacts[1].sgpaDelta, 1.0);
   });
 });
 
-describe('Import Validation & LocalStorage Persistence', () => {
-  it('validates exported JSON backups and rejects corrupted or invalid payloads', () => {
+describe('Import Validation, Persistence & Demo Isolation', () => {
+  it('validates exported JSON backups, preserves V1.0 compatibility, and rejects invalid payloads', () => {
     const state = createEmptyState();
     state.semesters = [
       {
@@ -281,21 +457,41 @@ describe('Import Validation & LocalStorage Persistence', () => {
     const csv = exportRecordsAsCsv(state);
     assert.ok(csv.includes('"Signals, Systems & ""Noise"""'));
 
-    // Reject malformed JSON
-    const badSyntax = validateImportedJson('{not valid json');
-    assert.equal(badSyntax.valid, false);
+    // Accept cumulative baseline with semesterNumber 0
+    const withBaseline = JSON.parse(json);
+    withBaseline.semesters.push({
+      id: 'baseline-prior',
+      semesterNumber: 0,
+      label: 'Prior',
+      entryMode: 'summary',
+      isCumulativeBaseline: true,
+      subjects: [],
+      manualCredits: 80,
+      manualSgpa: 8.4,
+    });
+    assert.equal(validateImportedJson(withBaseline).valid, true);
 
-    // Reject missing semesters array
-    const missingSemesters = validateImportedJson({ schemaVersion: 1 });
-    assert.equal(missingSemesters.valid, false);
+    // Reject semesterNumber 0 without isCumulativeBaseline flag
+    const badZero = JSON.parse(json);
+    badZero.semesters.push({
+      id: 'bad-zero',
+      semesterNumber: 0,
+      label: 'Invalid',
+      entryMode: 'summary',
+      subjects: [],
+      manualCredits: 20,
+      manualSgpa: 8.4,
+    });
+    assert.equal(validateImportedJson(badZero).valid, false);
 
-    // Reject negative credits in import
+    // Reject malformed JSON, missing semesters, negative credits, duplicate scale letters
+    assert.equal(validateImportedJson('{not valid json').valid, false);
+    assert.equal(validateImportedJson({ schemaVersion: 1 }).valid, false);
+
     const negCreditPayload = JSON.parse(json);
     negCreditPayload.semesters[0].subjects[0].credits = -5;
-    const negResult = validateImportedJson(negCreditPayload);
-    assert.equal(negResult.valid, false);
+    assert.equal(validateImportedJson(negCreditPayload).valid, false);
 
-    // Reject duplicate grade letters in scale
     const dupScalePayload = JSON.parse(json);
     dupScalePayload.settings.policy.scale.push({
       id: 'dup',
@@ -304,31 +500,58 @@ describe('Import Validation & LocalStorage Persistence', () => {
       label: 'Dup',
       isPassing: true,
     });
-    const dupResult = validateImportedJson(dupScalePayload);
-    assert.equal(dupResult.valid, false);
+    assert.equal(validateImportedJson(dupScalePayload).valid, false);
   });
 
-  it('persists state and safely recovers from corrupted LocalStorage', () => {
-    const mem = new Map<string, string>();
-    const fakeStorage = {
-      getItem: (k: string) => mem.get(k) ?? null,
+  it('persists real records in localStorage and keeps demo session completely isolated', () => {
+    const localMem = new Map<string, string>();
+    const sessionMem = new Map<string, string>();
+
+    const fakeLocal = {
+      getItem: (k: string) => localMem.get(k) ?? null,
       setItem: (k: string, v: string) => {
-        mem.set(k, v);
+        localMem.set(k, v);
+      },
+    };
+    const fakeSession = {
+      getItem: (k: string) => sessionMem.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        sessionMem.set(k, v);
+      },
+      removeItem: (k: string) => {
+        sessionMem.delete(k);
       },
     };
 
-    const state = createEmptyState();
-    state.settings.targetCgpa = 9.25;
-    const saveRes = saveStateToStorage(state, fakeStorage);
-    assert.equal(saveRes.ok, true);
+    // Save real user state
+    const realState = createEmptyState();
+    realState.settings.targetCgpa = 8.95;
+    assert.equal(saveStateToStorage(realState, fakeLocal).ok, true);
+    const realSnapshot = localMem.get(STORAGE_KEY);
 
-    const loaded = loadStateFromStorage(fakeStorage);
-    assert.equal(loaded.recoveredFromCorruption, false);
-    assert.equal(loaded.state.settings.targetCgpa, 9.25);
+    // Save and mutate isolated demo state
+    const demoState = createDemoState('dark');
+    demoState.settings.targetCgpa = 9.75;
+    saveDemoStateToSession(demoState, fakeSession);
 
-    // Simulate corrupted storage
-    mem.set('gradelab_state_v1', '{corrupted');
-    const recovered = loadStateFromStorage(fakeStorage);
+    assert.equal(localMem.get(STORAGE_KEY), realSnapshot, 'Demo mode must never modify localStorage');
+    assert.ok(sessionMem.has(DEMO_SESSION_KEY));
+
+    const loadedDemo = loadDemoStateFromSession(fakeSession);
+    assert.equal(loadedDemo?.isSampleData, true);
+    assert.equal(loadedDemo?.settings.targetCgpa, 9.75);
+
+    // Exit demo clears sessionStorage while preserving localStorage
+    clearDemoStateFromSession(fakeSession);
+    assert.equal(sessionMem.has(DEMO_SESSION_KEY), false);
+
+    const loadedReal = loadStateFromStorage(fakeLocal);
+    assert.equal(loadedReal.state.settings.targetCgpa, 8.95);
+    assert.equal(loadedReal.state.isSampleData, false);
+
+    // Simulate corrupted localStorage recovery
+    localMem.set(STORAGE_KEY, '{corrupted');
+    const recovered = loadStateFromStorage(fakeLocal);
     assert.equal(recovered.recoveredFromCorruption, true);
     assert.equal(recovered.state.semesters.length, 0);
   });
